@@ -75,10 +75,10 @@ class ReportDeliveryController extends Controller
             ->leftJoin('customer as c', 'c.id', 'doh.customer_id')
             ->whereNull('pl.deleted')
             ->where('pl.type_transaction', 'PL')
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('pl.company_id', $company_id))
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('pl.company_id', $company_id))
             ->whereDate('pl.packing_date', '>=', $start_date)
             ->whereDate('pl.packing_date', '<=', $end_date)
-            ->when($principal !== '', fn ($q) => $q->where('p.vendor', $principal));
+            ->when($principal !== '', fn($q) => $q->where('p.vendor', $principal));
 
         // Total (tanpa search)
         $data['recordsTotal'] = (clone $datadb)->count();
@@ -182,6 +182,13 @@ class ReportDeliveryController extends Controller
         }
 
         $data['data'] = $datadb->get()->toArray();
+
+        foreach ($data['data'] as $row) {
+            if (empty($row->confirm_date) && !empty($row->detail_receive_wh_date)) {
+                $row->packing_status = 'NOT DELIVERED';
+            }
+        }
+
         $data['draw'] = $_POST['draw'] ?? 0;
 
         return json_encode($data);

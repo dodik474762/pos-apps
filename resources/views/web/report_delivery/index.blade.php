@@ -125,7 +125,7 @@
                                                     <th>Nama Produk</th>
                                                     <th>Qty DO</th>
                                                     <th>Qty Packed</th>
-                                                    <th>Qty Received</th>
+                                                    <th>Qty WH Received</th>
                                                     <th>Status</th>
                                                     <th>Driver</th>
                                                     <th>No Kendaraan</th>

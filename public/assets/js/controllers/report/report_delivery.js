@@ -195,7 +195,7 @@ let ReportDelivery = {
                 },
                 {
                     data: "qty_received",
-                    title: "Qty Received",
+                    title: "Qty WH Received",
                     className: "text-end",
                     render: function (data, type, row) {
                         return data ?? 0;
