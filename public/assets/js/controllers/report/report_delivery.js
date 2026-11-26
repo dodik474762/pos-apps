@@ -71,10 +71,50 @@ let ReportDelivery = {
                     next: "<i class='mdi mdi-chevron-right'>",
                 },
             },
-            drawCallback: function () {
+            drawCallback: function (settings) {
                 $(".dataTables_paginate > .pagination").addClass(
                     "pagination-rounded",
                 );
+
+                const statusClasses =
+                    "bg-danger-subtle bg-warning-subtle bg-success-subtle";
+                const api = new $.fn.dataTable.Api(settings);
+                api.rows().every(function () {
+                    const data = this.data();
+                    const status = String(data.packing_status ?? "").toUpperCase();
+                    let rowClass = "";
+                    let colorVar = "";
+                    if (status.includes("NOT DELIVERED")) {
+                        rowClass = "bg-danger-subtle";
+                        colorVar = "--vz-danger-bg-subtle";
+                    } else if (status.includes("PARTIAL")) {
+                        rowClass = "bg-warning-subtle";
+                        colorVar = "--vz-warning-bg-subtle";
+                    } else if (status.includes("RECEIVED")) {
+                        rowClass = "bg-success-subtle";
+                        colorVar = "--vz-success-bg-subtle";
+                    }
+
+                    const $row = $(this.node());
+                    $row.removeClass(statusClasses);
+                    $row.children("td")
+                        .removeClass(statusClasses)
+                        .each(function () {
+                            this.style.removeProperty("background-color");
+                        });
+                    if (rowClass) {
+                        $row.addClass(rowClass);
+                        $row.children("td")
+                            .addClass(rowClass)
+                            .each(function () {
+                                this.style.setProperty(
+                                    "background-color",
+                                    `var(${colorVar})`,
+                                    "important",
+                                );
+                            });
+                    }
+                });
             },
             ajax: {
                 url: url.base_url(ReportDelivery.moduleApi()) + `getData`,
@@ -137,14 +177,14 @@ let ReportDelivery = {
                 },
                 {
                     data: "confirm_date",
-                    title: "Tanggal Konfirmasi",
+                    title: "Tanggal Konfirmasi Kiriman",
                     render: function (data, type, row) {
                         return ReportDelivery.formatDateTime(data);
                     },
                 },
                 {
                     data: "detail_receive_wh_date",
-                    title: "Tanggal Terima",
+                    title: "Tanggal Konfirmasi Gudang",
                     render: function (data, type, row) {
                         return ReportDelivery.formatDateTime(data, 7);
                     },
