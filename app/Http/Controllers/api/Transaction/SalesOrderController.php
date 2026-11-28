@@ -4934,7 +4934,7 @@ class SalesOrderController extends Controller
             // echo '<pre>';
             // print_r($sales_order);
             // echo '<pre>';
-            // print_r($salesOrderIds);
+            // print_r($sales_order);
             // die;
             foreach ($sales_order as $v) {
                 $process = $this->saveInvoice($v);
@@ -5041,6 +5041,7 @@ class SalesOrderController extends Controller
             $header->is_packing = 1;
             $header->tax_amount = $tax_amount;
             $header->total_amount = $data['total_amount'] - $data['discount_amount'];
+            $header->company_id = isset($data['company_id']) ? $data['company_id'] : 1;
             $header->save();
 
             $hdrId = $header->id;
