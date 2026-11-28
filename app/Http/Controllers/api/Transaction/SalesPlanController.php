@@ -228,7 +228,7 @@ class SalesPlanController extends Controller
             $hdrId = $header->id;
 
             // === DETAIL ===
-            foreach ($data['items'] as $item) {
+            foreach ($data['items'] ?? [] as $item) {
                 // Skip baris yang ditandai untuk dihapus
                 if (!empty($item['remove']) && $item['remove'] == 1) {
                     if (!empty($item['id'])) {
