@@ -394,6 +394,7 @@ Route::get('transaksi/packing_list/add', [PackingListController::class, 'add'])-
 Route::get('transaksi/packing_list/ubah', [PackingListController::class, 'ubah'])->name('packing-list-edit');
 Route::get('transaksi/packing_list/receive', [PackingListController::class, 'receive'])->name('packing-list-receive');
 Route::get('transaksi/packing_list/cetak', [PackingListController::class, 'cetak'])->name('packing-list-print');
+Route::get('transaksi/packing_list/export', [PackingListController::class, 'exportExcel'])->name('packing-list-export');
 Route::get('transaksi/packing_list/cetakSj', [PackingListController::class, 'cetakSj'])->name('packing-list-print-sj');
 
 Route::get('transaksi/packing_list_pr', [PackingListController::class, 'index_sr']);

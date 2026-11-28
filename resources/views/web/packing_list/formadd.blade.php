@@ -273,6 +273,13 @@
             </button>
             @endif
 
+            @if (!empty($data->id))
+            <a href="{{ route('packing-list-export', ['id' => $data->id]) }}"
+                class="btn btn-info waves-effect waves-light me-1">
+                <i class="ri-file-excel-2-line align-bottom me-1"></i> Export Excel
+            </a>
+            @endif
+
             <button type="button" onclick="PackingList.back(this, event)" class="btn btn-secondary waves-effect">
                 {{ !empty($view_mode) ? 'Back' : 'Cancel' }}
             </button>

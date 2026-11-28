@@ -16,6 +16,11 @@ use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class PackingListController extends Controller
 {
@@ -563,6 +568,283 @@ class PackingListController extends Controller
             ->setPaper('a4', 'portrait');
 
         return $pdf->stream('PL-' . $data->payment_code . '.pdf');
+    }
+
+    public function exportExcel(Request $request)
+    {
+        $company_id = session('id_company');
+        $company = CompanyModel::where('id', $company_id)->first();
+        $data = PackingList::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+            ->where('id', $request->get('id'))
+            ->firstOrFail();
+
+        $details = $this->getListInvoicePl($data->id);
+        $doIds = $details->pluck('delivery_order_id')->toArray();
+
+        $packingListDetail = PackingListDtl::whereIn('packing_list_detail.delivery_order_id', $doIds)
+            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('packing_list_detail.company_id', $company_id))
+            ->select([
+                'packing_list_detail.*',
+                'doh.do_number',
+            ])
+            ->with(['product', 'deliveryDetail'])
+            ->join('product as p', 'p.id', 'packing_list_detail.product_id')
+            ->join('delivery_order_header as doh', 'doh.id', 'packing_list_detail.delivery_order_id')
+            ->where('packing_list_detail.packing_list_id', $data->id)
+            ->orderBy('p.vendor', 'asc')
+            ->orderBy('p.code', 'asc')
+            ->get();
+
+        $grouped = collect($packingListDetail)->groupBy('product_id')->toArray();
+        $groupedItem = [];
+        foreach ($grouped as $key => $value) {
+            $items = $value;
+            $totalInSmallQty = 0;
+            $remark = '';
+            $groupByItemUom = collect($items)->groupBy('delivery_detail.uom');
+            $uomIds = $groupByItemUom->keys()->toArray();
+            $units = DB::table('unit')
+                ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+                ->whereIn('id', $uomIds)->get();
+
+            foreach ($items as $v) {
+                $remark .= $v['remark'] . ' / ';
+                $delivery_detail = $v['delivery_detail'];
+                $qtyBaseUnit = getSmallestUnitV2($delivery_detail['product_id'], $delivery_detail['uom'], $v['qty_packed'], $company_id);
+                $qtyProductInSmall = !empty($qtyBaseUnit) ? $qtyBaseUnit->nilai_konversi_terkecil * $v['qty_packed'] : 0;
+                $totalInSmallQty += $qtyProductInSmall;
+            }
+
+            $inputs = [];
+            foreach ($items as $v) {
+                $inputs[] = ['unit' => $v['delivery_detail']['uom'], 'qty' => $v['qty_packed']];
+            }
+            $hasilNormalisasi = normalisasiQtyUom($key, $inputs, $company_id);
+
+            $levelSmallestUnit = DB::table('product_uom')
+                ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+                ->where('product', $key)->where('level', '1')->first();
+            $largestUnit = getLargestUnit($key, $levelSmallestUnit->unit_dasar, $totalInSmallQty, $company_id);
+
+            $qtyOriginal = $largestUnit['qty_in_largest_unit'];
+            $isAssembly = ($qtyOriginal != floor($qtyOriginal));
+
+            $allProductUom = DB::table('product_uom')
+                ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+                ->where('product', $key)
+                ->orderByDesc('level')
+                ->get();
+
+            $unitNames = DB::table('unit')
+                ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+                ->whereIn('id', $allProductUom->pluck('unit_tujuan')->toArray())
+                ->pluck('name', 'id');
+
+            $assemblyParts = [];
+            foreach ($allProductUom as $uom) {
+                $unitCode = $uom->unit_tujuan;
+                $qtyUnit = $hasilNormalisasi[$unitCode] ?? 0;
+
+                if ($qtyUnit > 0) {
+                    $namaUnit = $unitNames[$unitCode] ?? $unitCode;
+                    $assemblyParts[] = $qtyUnit . ' ' . $namaUnit;
+                }
+            }
+            $assemblyNameNormalized = implode(' / ', $assemblyParts);
+
+            $groupedItem[] = [
+                'product_id' => $key,
+                'product_code' => $items[0]['product']['code'],
+                'product_name' => $items[0]['product']['name'],
+                'remarks' => $remark,
+                'conversion' => $largestUnit,
+                'assembly' => $isAssembly,
+                'assembly_name' => $assemblyNameNormalized,
+            ];
+        }
+
+        $bod = DB::table('users as u')
+            ->join('karyawan as k', 'k.nik', 'u.nik')
+            ->join('users_group as ug', 'ug.id', 'u.user_group')
+            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('k.company', $company_id))
+            ->where('ug.group', 'BOD')
+            ->whereNull('u.deleted')
+            ->select(['k.nama_lengkap', 'k.nik'])
+            ->first();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Packing List');
+
+        $columnWidths = [
+            'A' => 5, 'B' => 14, 'C' => 18, 'D' => 14, 'E' => 24,
+            'F' => 8, 'G' => 12, 'H' => 15, 'I' => 15, 'J' => 10,
+            'K' => 10, 'L' => 15, 'M' => 12,
+        ];
+        foreach ($columnWidths as $column => $width) {
+            $sheet->getColumnDimension($column)->setWidth($width);
+        }
+
+        $sheet->mergeCells('A1:M1');
+        $sheet->setCellValue('A1', $company->nama_company ?? '');
+        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
+
+        $sheet->mergeCells('A2:M2');
+        $sheet->setCellValue('A2', trim(strip_tags($company->alamat ?? '')));
+        $sheet->getStyle('A2')->getFont()->setSize(10);
+
+        $sheet->mergeCells('A3:M3');
+        $sheet->setCellValue('A3', 'PACKING LIST');
+        $sheet->getStyle('A3')->getFont()->setBold(true)->setSize(16);
+        $sheet->getStyle('A3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+
+        $sheet->mergeCells('A4:M4');
+        $sheet->setCellValue('A4', 'No: ' . $data->packing_list_no);
+        $sheet->getStyle('A4')->getFont()->setBold(true);
+        $sheet->getStyle('A4')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+
+        $sheet->setCellValue('A6', 'No. Kendaraan: ' . ($data->vehicle_no ?? '-'));
+        $sheet->mergeCells('G6:M6');
+        $sheet->setCellValue('G6', 'Tanggal Packing: ' . date('d/m/Y', strtotime($data->packing_date)));
+        $sheet->setCellValue('A7', 'Sopir: ' . ($data->driver_name ?? '-'));
+        $sheet->mergeCells('G7:M7');
+        $sheet->setCellValue('G7', 'Ekspedisi: ' . ($data->expedition_name ?? '-'));
+        $sheet->setCellValue('A8', 'Keterangan: ' . ($data->remarks ?? '-'));
+
+        $sheet->mergeCells('A10:M10');
+        $sheet->setCellValue('A10', 'Detail Delivery Order');
+        $sheet->getStyle('A10')->getFont()->setBold(true)->setSize(12);
+
+        $headerRow = 11;
+        $headers = ['No', 'DO', 'No. Faktur', 'Kode Cust', 'Customer', 'TOP', 'Jth Tempo', 'Total Faktur', 'Outstanding', 'Tunai', 'Transfer', 'Remark', 'WH Check'];
+        $column = 'A';
+        foreach ($headers as $header) {
+            $sheet->setCellValue($column . $headerRow, $header);
+            $column++;
+        }
+
+        $sheet->getStyle('A' . $headerRow . ':M' . $headerRow)->getFont()->setBold(true);
+        $sheet->getStyle('A' . $headerRow . ':M' . $headerRow)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF0F0F0');
+        $sheet->getStyle('A' . $headerRow . ':M' . $headerRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
+
+        $row = $headerRow + 1;
+        $no = 1;
+        $totalOutstanding = 0;
+        foreach ($details as $item) {
+            $outstanding = ($item->total_amount ?? 0) - ($item->amount_paid ?? 0);
+            $totalOutstanding += $outstanding;
+
+            $sheet->setCellValue('A' . $row, $no++);
+            $sheet->setCellValue('B' . $row, $item->do_number ?? '');
+            $sheet->setCellValue('C' . $row, $item->invoice_number ?? '');
+            $sheet->setCellValue('D' . $row, $item->customer_code ?? '');
+            $sheet->setCellValue('E' . $row, $item->nama_customer ?? '');
+            $sheet->setCellValue('F' . $row, $item->top_name ?? '');
+            $sheet->setCellValue('G' . $row, !empty($item->due_date) ? date('d/m/Y', strtotime($item->due_date)) : '-');
+            $sheet->setCellValue('H' . $row, (float) ($item->total_amount ?? 0));
+            $sheet->setCellValue('I' . $row, (float) $outstanding);
+            $sheet->setCellValue('L' . $row, $item->remarks ?? '');
+            $sheet->setCellValue('M' . $row, !empty($item->receive_wh_date) ? date('d/m/Y', strtotime($item->receive_wh_date)) : '-');
+            $row++;
+        }
+
+        if ($details->count() > 0) {
+            $firstDetailRow = $headerRow + 1;
+            $lastDetailRow = $row - 1;
+            $sheet->getStyle('A' . $firstDetailRow . ':M' . $lastDetailRow)->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setWrapText(true);
+            $sheet->getStyle('H' . $firstDetailRow . ':I' . $lastDetailRow)->getNumberFormat()->setFormatCode('#,##0');
+        }
+
+        $sheet->mergeCells('A' . $row . ':E' . $row);
+        $sheet->mergeCells('F' . $row . ':H' . $row);
+        $sheet->setCellValue('F' . $row, 'Total Rp');
+        $sheet->getStyle('F' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->setCellValue('I' . $row, (float) $totalOutstanding);
+        $sheet->mergeCells('J' . $row . ':L' . $row);
+        $sheet->setCellValue('J' . $row, 'Total DO');
+        $sheet->getStyle('J' . $row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->setCellValue('M' . $row, $details->count() . ' Customer');
+        $sheet->getStyle('A' . $row . ':M' . $row)->getFont()->setBold(true);
+        $sheet->getStyle('I' . $row)->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle('A' . $headerRow . ':M' . $row)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+
+        $row += 2;
+
+        $signGroups = [
+            ['start' => 'A', 'end' => 'C', 'title' => 'Dibuat Oleh', 'name' => '(__________________)', 'role' => ''],
+            ['start' => 'D', 'end' => 'F', 'title' => 'Kolektor', 'name' => '(__________________)', 'role' => ''],
+            ['start' => 'G', 'end' => 'I', 'title' => 'Kasir', 'name' => '(__________________)', 'role' => ''],
+            ['start' => 'J', 'end' => 'K', 'title' => 'Admin AR', 'name' => '(__________________)', 'role' => ''],
+            ['start' => 'L', 'end' => 'M', 'title' => 'Disetujui Oleh', 'name' => $bod->nama_lengkap ?? '-', 'role' => 'BOD'],
+        ];
+        $signTitleRow = $row;
+        $signNameRow = $row + 4;
+        $signRoleRow = $row + 5;
+        foreach ($signGroups as $sign) {
+            $sheet->mergeCells($sign['start'] . $signTitleRow . ':' . $sign['end'] . $signTitleRow);
+            $sheet->setCellValue($sign['start'] . $signTitleRow, $sign['title']);
+            $sheet->mergeCells($sign['start'] . $signNameRow . ':' . $sign['end'] . $signNameRow);
+            $sheet->setCellValue($sign['start'] . $signNameRow, $sign['name']);
+            if ($sign['role'] !== '') {
+                $sheet->mergeCells($sign['start'] . $signRoleRow . ':' . $sign['end'] . $signRoleRow);
+                $sheet->setCellValue($sign['start'] . $signRoleRow, $sign['role']);
+            }
+            $sheet->getStyle($sign['start'] . $signTitleRow . ':' . $sign['end'] . $signRoleRow)
+                ->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        }
+
+        $row = $signRoleRow + 2;
+
+        $sheet->mergeCells('A' . $row . ':M' . $row);
+        $sheet->setCellValue('A' . $row, 'Daftar Produk');
+        $sheet->getStyle('A' . $row)->getFont()->setBold(true)->setSize(12);
+        $row++;
+
+        $productHeaderRow = $row;
+        $sheet->setCellValue('A' . $productHeaderRow, 'No');
+        $sheet->setCellValue('B' . $productHeaderRow, 'Kode Produk');
+        $sheet->mergeCells('C' . $productHeaderRow . ':E' . $productHeaderRow);
+        $sheet->setCellValue('C' . $productHeaderRow, 'Nama Produk');
+        $sheet->setCellValue('F' . $productHeaderRow, 'Qty Pack');
+        $sheet->setCellValue('G' . $productHeaderRow, 'Satuan');
+        $sheet->mergeCells('H' . $productHeaderRow . ':M' . $productHeaderRow);
+        $sheet->setCellValue('H' . $productHeaderRow, 'Remark');
+        $sheet->getStyle('A' . $productHeaderRow . ':M' . $productHeaderRow)->getFont()->setBold(true);
+        $sheet->getStyle('A' . $productHeaderRow . ':M' . $productHeaderRow)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FFF0F0F0');
+        $sheet->getStyle('A' . $productHeaderRow . ':M' . $productHeaderRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER)->setWrapText(true);
+
+        $row++;
+        $productNo = 1;
+        foreach ($groupedItem as $item) {
+            $sheet->setCellValue('A' . $row, $productNo++);
+            $sheet->setCellValue('B' . $row, $item['product_code'] ?? '-');
+            $sheet->mergeCells('C' . $row . ':E' . $row);
+            $sheet->setCellValue('C' . $row, $item['product_name'] ?? '-');
+            $sheet->setCellValue('F' . $row, (float) ($item['conversion']['qty_in_largest_unit'] ?? 0));
+            $sheet->setCellValue('G' . $row, $item['conversion']['largest_unit_name'] ?? '-');
+            $productRemark = $item['assembly'] == 1 ? "Assembly\n" . ($item['assembly_name'] ?? '') : ($item['assembly_name'] ?? '');
+            $sheet->mergeCells('H' . $row . ':M' . $row);
+            $sheet->setCellValue('H' . $row, trim($productRemark));
+            $sheet->getStyle('A' . $row . ':M' . $row)->getAlignment()->setVertical(Alignment::VERTICAL_TOP)->setWrapText(true);
+            $row++;
+        }
+
+        $lastProductRow = $row - 1;
+        if ($lastProductRow >= $productHeaderRow) {
+            $sheet->getStyle('A' . $productHeaderRow . ':M' . $lastProductRow)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+        }
+        if ($lastProductRow > $productHeaderRow) {
+            $sheet->getStyle('F' . ($productHeaderRow + 1) . ':F' . $lastProductRow)->getNumberFormat()->setFormatCode('#,##0.00');
+        }
+
+        $fileName = 'PL-' . preg_replace('/[^A-Za-z0-9_\-]/', '_', $data->packing_list_no) . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     public function cetak_sr(Request $request)
