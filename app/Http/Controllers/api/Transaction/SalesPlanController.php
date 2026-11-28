@@ -701,15 +701,22 @@ class SalesPlanController extends Controller
                 'top.code as top_code',
                 'top.nilai as top_nilai',
                 'p.nama_pasar',
-                DB::raw('CASE WHEN max.max_id IS NULL THEN 0 ELSE 1 END AS visited')
+                DB::raw('(max.max_id IS NOT NULL) AS is_visited')
             );
         if ($salesmanId != 'all') {
             $datadb->where('sph.salesman', $salesmanId);
         }
 
-        $datadb = $datadb->get();
-        // echo '<pre>';
-        // print_r(DB::getQueryLog());die;
+        // $datadb = $datadb->get();
+        // // echo '<pre>';
+        // // print_r(DB::getQueryLog());die;
+        // return $datadb;
+
+        $datadb = $datadb->get()->map(function ($row) {
+            $row->is_visited = (bool) $row->is_visited;
+            return $row;
+        });
+
         return $datadb;
     }
 

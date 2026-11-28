@@ -586,7 +586,8 @@ class CustomerController extends Controller
                 $roles->photo_path = $dbpathlampOutlet . $fileOutletName;
             }
 
-            if (isset($files_ktp)) {
+            if ($request->hasFile('files_ktp')) {
+                $files_ktp = $request->file('files_ktp');
                 $fileOutletName = 'files_ktp' . time() . '.jpg';
 
                 $path = $files_ktp->move(public_path($dir), $fileOutletName);
@@ -594,7 +595,8 @@ class CustomerController extends Controller
                 $roles->foto_ktp_path = $dbpathlampOutlet . $fileOutletName;
             }
 
-            if (isset($files_npwp)) {
+            if ($request->hasFile('files_npwp')) {
+                $files_npwp = $request->file('files_npwp');
                 $fileOutletName = 'files_npwp' . time() . '.jpg';
 
                 $path = $files_npwp->move(public_path($dir), $fileOutletName);
