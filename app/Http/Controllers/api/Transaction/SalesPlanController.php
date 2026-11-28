@@ -601,6 +601,16 @@ class SalesPlanController extends Controller
             ->whereNull('sih.deleted')
             ->groupBy('sih.customer_id');
 
+        $maxSoSubquery = DB::table('sales_order_headers as soh')
+            ->select(
+                'soh.salesman',
+                'soh.customer_id',
+                'soh.so_date',
+                DB::raw('MAX(soh.id) AS max_id')
+            )
+            ->whereNull('soh.deleted')
+            ->groupBy('soh.salesman', 'soh.customer_id', 'soh.so_date');
+
         $datadb = DB::table('sales_plan_detail_route as spd')
             ->join('sales_plan_header as sph', function ($q) {
                 return $q->on('sph.id', '=', 'spd.header_id')
@@ -616,6 +626,11 @@ class SalesPlanController extends Controller
             ->leftJoin('region as kl', 'kl.id', '=', 'c.kelurahan')
             ->leftJoinSub($invoiceSubquery, 'inv', function ($join) {
                 $join->on('inv.customer_id', '=', 'c.id');
+            })
+            ->leftJoinSub($maxSoSubquery, 'max', function ($join) use ($date) {
+                $join->on('max.salesman', '=', 'sph.salesman')
+                    ->on('max.customer_id', '=', 'spd.customer_id')
+                    ->where('max.so_date', '=', $date->format('Y-m-d'));
             })
             ->leftJoin('pasar as p', 'p.id', '=', 'c.pasar')
             ->where($dayColumn, 1)
@@ -685,7 +700,8 @@ class SalesPlanController extends Controller
                 'c.payment_terms',
                 'top.code as top_code',
                 'top.nilai as top_nilai',
-                'p.nama_pasar'
+                'p.nama_pasar',
+                DB::raw('CASE WHEN max.max_id IS NULL THEN 0 ELSE 1 END AS visited')
             );
         if ($salesmanId != 'all') {
             $datadb->where('sph.salesman', $salesmanId);
