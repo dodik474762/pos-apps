@@ -868,6 +868,148 @@ let SalesPlan = {
         }
     },
 
+    showAddCustomer: () => {
+        const headerId = $("#id").val();
+        if (!headerId) {
+            message.sweetError("Informasi", "Simpan Sales Plan terlebih dahulu");
+            return;
+        }
+
+        SalesPlan.initAddCustomerSelect();
+
+        if ($("#add_customer_id").hasClass("select2-hidden-accessible")) {
+            $("#add_customer_id").val(null).trigger("change");
+        }
+        $("#add_note").val("");
+        $("#add_type").val("PERMANEN");
+        $("#add_visit_type").prop("selectedIndex", 0);
+        $("#add_visit_mon, #add_visit_tue, #add_visit_wed, #add_visit_thu, #add_visit_fri, #add_visit_sat, #add_visit_sun")
+            .prop("checked", false);
+
+        $("#btn-show-add-customer").trigger("click");
+    },
+
+    initAddCustomerSelect: () => {
+        const $select = $("#add_customer_id");
+        if (!$select.length) return;
+        if ($select.hasClass("select2-hidden-accessible")) return;
+
+        $select.select2({
+            dropdownParent: $("#modal-add-customer"),
+            placeholder: "Cari kode / nama customer...",
+            allowClear: true,
+            minimumInputLength: 1,
+            ajax: {
+                url: url.base_url(SalesPlan.moduleApi()) + "getCustomerOptions",
+                type: "POST",
+                dataType: "json",
+                delay: 250,
+                cache: true,
+                headers: {
+                    "X-CSRF-TOKEN": SalesPlan.csrf_token(),
+                },
+                data: (params) => {
+                    return { q: params.term || "" };
+                },
+                processResults: (data) => {
+                    return data;
+                },
+            },
+        });
+    },
+
+    saveCustomer: (elm, e) => {
+        e.preventDefault();
+
+        const headerId = $("#id").val();
+        const customerId = $("#add_customer_id").val();
+
+        if (!headerId) {
+            message.sweetError("Informasi", "Simpan Sales Plan terlebih dahulu");
+            return;
+        }
+        if (!customerId) {
+            message.sweetError("Informasi", "Pilih Customer");
+            return;
+        }
+
+        const params = {
+            header_id: headerId,
+            customer_id: customerId,
+            visit_type: $("#add_visit_type").val(),
+            visit_mon: $("#add_visit_mon").is(":checked") ? 1 : 0,
+            visit_tue: $("#add_visit_tue").is(":checked") ? 1 : 0,
+            visit_wed: $("#add_visit_wed").is(":checked") ? 1 : 0,
+            visit_thu: $("#add_visit_thu").is(":checked") ? 1 : 0,
+            visit_fri: $("#add_visit_fri").is(":checked") ? 1 : 0,
+            visit_sat: $("#add_visit_sat").is(":checked") ? 1 : 0,
+            visit_sun: $("#add_visit_sun").is(":checked") ? 1 : 0,
+            note: $("#add_note").val() || "",
+            type: $("#add_type").val(),
+        };
+
+        $.ajax({
+            type: "POST",
+            dataType: "json",
+            data: params,
+            url: url.base_url(SalesPlan.moduleApi()) + "save-customer",
+            headers: {
+                "X-CSRF-TOKEN": SalesPlan.csrf_token(),
+            },
+            beforeSend: () => {
+                message.loadingProses("Proses Simpan Customer...");
+            },
+            error: function () {
+                message.closeLoading();
+                message.sweetError("Informasi", "Gagal");
+            },
+            success: function (resp) {
+                message.closeLoading();
+                if (resp.is_valid) {
+                    message.sweetSuccess("Informasi", resp.message || "Customer berhasil ditambahkan");
+                    SalesPlan.appendCustomerRow(resp.data || {});
+
+                    const modalEl = document.getElementById("modal-add-customer");
+                    if (modalEl && window.bootstrap) {
+                        const modal = bootstrap.Modal.getInstance(modalEl);
+                        if (modal) modal.hide();
+                    }
+                } else {
+                    message.sweetError("Informasi", resp.message);
+                }
+            },
+        });
+    },
+
+    appendCustomerRow: (row) => {
+        const $lastRow = $("table#table-items tbody tr.input:last");
+        if (!$lastRow.length) return;
+
+        const $newRow = $lastRow.clone();
+        $newRow.removeClass("remove d-none freegood");
+        $newRow.attr("data_id", row.id || "");
+        $newRow.find("td:first").text(row.customer_code || "");
+
+        const $customer = $newRow.find("#customer_id");
+        $customer.val((row.customer_id || "") + "//" + (row.customer_name || ""));
+        $customer.attr("data_id", row.customer_id || "");
+
+        $newRow.find("#visit_type").val(row.visit_type);
+        ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].forEach((day) => {
+            $newRow
+                .find("#visit_" + day)
+                .prop("checked", String(row["visit_" + day]) === "1");
+        });
+        $newRow.find("#note").val(row.note || "");
+        $newRow.find("#type").val(row.type || "PERMANEN");
+
+        if ($.fn.DataTable.isDataTable("#table-items")) {
+            $("#table-items").DataTable().row.add($newRow[0]).draw(false);
+        } else {
+            $("table#table-items tbody").append($newRow);
+        }
+    },
+
     getDataUomConversion: () => {
         const table_uom = $("table#table-data-uom").find("tbody").find("tr");
         const UOM_CONVERSION = [];

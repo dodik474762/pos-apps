@@ -749,6 +749,8 @@ Route::post('api/transaksi/sales_plan/getDataProduct', [TransactionSalesPlanCont
 Route::post('api/transaksi/sales_plan/submit_import', [TransactionSalesPlanController::class, 'submit_import']);
 Route::post('api/transaksi/sales_plan/submit_import_existing', [TransactionSalesPlanController::class, 'submit_import_existing']);
 Route::post('api/transaksi/sales_plan/delete-item', [TransactionSalesPlanController::class, 'deleteItem']);
+Route::post('api/transaksi/sales_plan/getCustomerOptions', [TransactionSalesPlanController::class, 'getCustomerOptions']);
+Route::post('api/transaksi/sales_plan/save-customer', [TransactionSalesPlanController::class, 'saveCustomer']);
 Route::post('api_mobile/transaksi/sales_plan/getSalesRoutePlan', [TransactionSalesPlanController::class, 'getSalesRoutePlan']);
 
 Route::post('api/transaksi/delivery_order/getData', [TransactionDeliveryOrderController::class, 'getData']);

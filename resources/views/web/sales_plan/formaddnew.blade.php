@@ -266,6 +266,11 @@
                             @endif
                             <button type="button" class="btn btn-sm btn-primary" onclick="SalesPlan.addRow()">+ Add
                                 Detail</button>
+                            @if (!empty($id))
+                                <button type="button" class="btn btn-sm btn-success" onclick="SalesPlan.showAddCustomer()">
+                                    <i class="ri-user-add-line align-bottom me-1"></i> Tambah Customer
+                                </button>
+                            @endif
                             <button type="button" class="btn btn-sm btn-warning" onclick="SalesPlan.swapF2()">
                                 <i class="ri-swap-line align-bottom me-1"></i> Tukar F2-1 / F2-2
                             </button>
@@ -291,3 +296,5 @@
         </div>
     </div>
 </div>
+
+@include('web.sales_plan.modal.addcustomer')

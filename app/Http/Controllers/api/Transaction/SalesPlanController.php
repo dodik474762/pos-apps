@@ -345,6 +345,137 @@ class SalesPlanController extends Controller
         return response()->json($result);
     }
 
+    public function getCustomerOptions(Request $request)
+    {
+        $keyword = trim((string) $request->get('q', ''));
+        $company = session('id_company');
+        $isSuperAdmin = strtolower((string) session('akses')) === 'superadmin'
+            || strtolower((string) session('username')) === 'administrator';
+
+        $datadb = DB::table('customer as m')
+            ->select(['m.id', 'm.code', 'm.nama_customer'])
+            ->whereNull('m.deleted')
+            ->when(!$isSuperAdmin && $company !== null && $company !== '', fn($q) => $q->where('m.company_id', $company));
+
+        if ($keyword !== '') {
+            $datadb->where(function ($query) use ($keyword) {
+                $query->where('m.nama_customer', 'LIKE', '%' . $keyword . '%')
+                    ->orWhere('m.code', 'LIKE', '%' . $keyword . '%');
+            });
+        }
+
+        $results = $datadb->orderBy('m.nama_customer', 'asc')
+            ->limit(50)
+            ->get()
+            ->map(fn($row) => [
+                'id' => $row->id,
+                'text' => ($row->code ? $row->code . ' - ' : '') . $row->nama_customer,
+                'code' => $row->code,
+                'nama_customer' => $row->nama_customer,
+            ])
+            ->values();
+
+        return response()->json(['results' => $results]);
+    }
+
+    public function saveCustomer(Request $request)
+    {
+        $data = $request->all();
+        $result = ['is_valid' => false];
+
+        DB::beginTransaction();
+        try {
+            $header = SalesPlanHeader::whereNull('deleted')->find($data['header_id'] ?? null);
+            if (empty($header)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'is_valid' => false,
+                    'message' => 'Sales Plan tidak ditemukan',
+                ]);
+            }
+
+            $customer = DB::table('customer')
+                ->whereNull('deleted')
+                ->where('id', $data['customer_id'] ?? null)
+                ->first();
+            if (empty($customer)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'is_valid' => false,
+                    'message' => 'Customer wajib dipilih',
+                ]);
+            }
+
+            if (empty($data['visit_type'])) {
+                DB::rollBack();
+
+                return response()->json([
+                    'is_valid' => false,
+                    'message' => 'Type kunjungan wajib diisi',
+                ]);
+            }
+
+            $patternByCircleId = [
+                12 => 'WEEKLY',
+                13 => 'BIWEEKLY_ODD',
+                14 => 'BIWEEKLY_EVEN',
+                15 => 'THREE_WEEK_CYCLE',
+                16 => 'MONTHLY',
+            ];
+
+            $detail = new SalesPlanDetailRoute();
+            $detail->header_id = $header->id;
+            $detail->customer_id = $customer->id;
+            $detail->visit_circle = $data['visit_type'];
+            $detail->visit_pattern = $patternByCircleId[(int) $data['visit_type']] ?? 'WEEKLY';
+            $detail->visit_mon = !empty($data['visit_mon']) ? 1 : 0;
+            $detail->visit_tue = !empty($data['visit_tue']) ? 1 : 0;
+            $detail->visit_wed = !empty($data['visit_wed']) ? 1 : 0;
+            $detail->visit_thu = !empty($data['visit_thu']) ? 1 : 0;
+            $detail->visit_fri = !empty($data['visit_fri']) ? 1 : 0;
+            $detail->visit_sat = !empty($data['visit_sat']) ? 1 : 0;
+            $detail->visit_sun = !empty($data['visit_sun']) ? 1 : 0;
+            $detail->note = $data['note'] ?? '';
+            $detail->pjp_status = !empty($data['type']) ? $data['type'] : 'PERMANEN';
+            if ($detail->pjp_status == 'EXTRA CALL') {
+                $detail->date_extra_call = date('Y-m-d');
+            }
+            $detail->company_id = $header->company_id ?? session('id_company');
+            $detail->save();
+
+            $circle = DB::table('dictionary')->where('id', $data['visit_type'])->first();
+
+            DB::commit();
+            $result['is_valid'] = true;
+            $result['message'] = 'Customer berhasil ditambahkan';
+            $result['data'] = [
+                'id' => $detail->id,
+                'customer_id' => $customer->id,
+                'customer_code' => $customer->code,
+                'customer_name' => $customer->nama_customer,
+                'visit_type' => $detail->visit_circle,
+                'visit_type_label' => $circle ? $circle->term_id . ' - ' . $circle->keterangan : '',
+                'visit_mon' => (int) $detail->visit_mon,
+                'visit_tue' => (int) $detail->visit_tue,
+                'visit_wed' => (int) $detail->visit_wed,
+                'visit_thu' => (int) $detail->visit_thu,
+                'visit_fri' => (int) $detail->visit_fri,
+                'visit_sat' => (int) $detail->visit_sat,
+                'visit_sun' => (int) $detail->visit_sun,
+                'note' => $detail->note,
+                'type' => $detail->pjp_status,
+            ];
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            $result['is_valid'] = false;
+            $result['message'] = $th->getMessage();
+        }
+
+        return response()->json($result);
+    }
+
     public function getDetailData($id)
     {
         DB::enableQueryLog();
