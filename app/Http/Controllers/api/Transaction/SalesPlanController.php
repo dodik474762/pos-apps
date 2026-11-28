@@ -257,7 +257,14 @@ class SalesPlanController extends Controller
                     ? new SalesPlanDetailRoute
                     : SalesPlanDetailRoute::find($item['id']);
 
-                [$cust_id, $cust_name] = explode('//', $item['customer_name']);
+                $customerName = $item['customer_name'] ?? '';
+                [$cust_id, $cust_name] = array_pad(explode('//', $customerName), 2, null);
+                if (empty($cust_id)) {
+                    $cust_id = $item['customer_id'] ?? null;
+                }
+                if (empty($cust_id)) {
+                    continue;
+                }
                 $detail->header_id = $hdrId;
                 $detail->customer_id = $cust_id;
                 $detail->visit_circle = $item['visit_type'];
