@@ -7,6 +7,7 @@ use App\Models\Master\Customer;
 use App\Models\Master\Region;
 use App\Models\Master\ProductUom;
 use App\Models\Master\ProductUomPrice;
+use App\Models\Master\Users;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -51,7 +52,7 @@ class CustomerController extends Controller
             })
             ->leftJoin('users as u', 'u.id', '=', 'm.users')
             ->whereNull('m.deleted')
-            ->when(!$isSuperAdmin && $company !== null && $company !== '', fn ($q) => $q->where('m.company_id', $company));
+            ->when(!$isSuperAdmin && $company !== null && $company !== '', fn($q) => $q->where('m.company_id', $company));
 
         if (isset($data['customer_category'])) {
             $datadb->where('m.customer_category', $data['customer_category']);
@@ -272,7 +273,7 @@ class CustomerController extends Controller
             ->leftJoin('customer_category as ccr', 'ccr.id', 'm.ref_category')
             ->whereNull('m.deleted')
             ->where('m.platform', 'mobile')
-            ->when(!$isSuperAdmin && $company !== null && $company !== '', fn ($q) => $q->where('m.company_id', $company));
+            ->when(!$isSuperAdmin && $company !== null && $company !== '', fn($q) => $q->where('m.company_id', $company));
 
         if (isset($_POST)) {
             $data['recordsTotal'] = $datadb->get()->count();
@@ -567,6 +568,8 @@ class CustomerController extends Controller
                 File::makeDirectory($pathlamp, 0777, true, true);
             }
 
+            $users_db = Users::where('id', $users_id)->first();
+
             $fileOutletName = 'outlet_noo' . time() . '.jpg';
 
             // $path = $files_outlet->move(public_path($dir), $fileOutletName);
@@ -620,6 +623,7 @@ class CustomerController extends Controller
             $roles->users = $users_id;
             $roles->channel_outlet = 'RETAIL UMUM';
             $roles->sub_channel_outlet = 'RT-RETAIL UMUM';
+            $roles->company_id = $users_db->company_id;
             $roles->save();
 
             DB::commit();
