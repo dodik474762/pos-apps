@@ -88,6 +88,9 @@
                     <div class="tab-content pt-3" id="itemTabContent">
                         <div class="tab-pane fade show active" id="tab-pane-barang" role="tabpanel"
                             aria-labelledby="tab-barang">
+                            @if (!empty($sales_plan_details))
+                                <div id="visit-summary" class="d-flex flex-wrap gap-2 mb-2"></div>
+                            @endif
                             <div class="table-responsive">
                                 <table class="table table-bordered" id="table-items">
                                     <thead class="table-light">
@@ -248,6 +251,19 @@
                         </div>
 
                         <div class="d-flex flex-wrap gap-2 mt-2">
+                            @if (!empty($sales_plan_details))
+                                <select id="filter-visit-day" class="form-select form-select-sm" style="width:auto;"
+                                    onchange="SalesPlan.setVisitDay(this.value)">
+                                    <option value="">Semua Hari</option>
+                                    <option value="mon">Senin</option>
+                                    <option value="tue">Selasa</option>
+                                    <option value="wed">Rabu</option>
+                                    <option value="thu">Kamis</option>
+                                    <option value="fri">Jumat</option>
+                                    <option value="sat">Sabtu</option>
+                                    <option value="sun">Minggu</option>
+                                </select>
+                            @endif
                             <button type="button" class="btn btn-sm btn-primary" onclick="SalesPlan.addRow()">+ Add
                                 Detail</button>
                             <button type="button" class="btn btn-sm btn-warning" onclick="SalesPlan.swapF2()">

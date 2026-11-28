@@ -749,6 +749,66 @@ let SalesPlan = {
         }
     },
 
+    setVisitDay: (day) => {
+        window._activeVisitDay = day || "";
+
+        if ($.fn.DataTable.isDataTable("#table-items")) {
+            $("#table-items").DataTable().draw(false);
+        }
+    },
+
+    updateVisitSummary: () => {
+        const $summary = $("#visit-summary");
+        if (!$summary.length) return;
+        if (!$.fn.DataTable.isDataTable("#table-items")) return;
+
+        const dt = $("#table-items").DataTable();
+        const rows = dt.rows({ search: "applied" }).nodes().toArray();
+
+        const counts = {};
+        let total = 0;
+        rows.forEach((tr) => {
+            const $row = $(tr);
+            if (!$row.hasClass("input") || $row.hasClass("remove")) return;
+
+            const $select = $row.find("select#visit_type");
+            const label = ($select.find("option:selected").text() || "")
+                .split(" - ")[0]
+                .trim();
+            if (!label) return;
+
+            counts[label] = (counts[label] || 0) + 1;
+            total++;
+        });
+
+        const order = [];
+        $("#table-items tbody tr.input select#visit_type")
+            .first()
+            .find("option")
+            .each(function () {
+                const label = ($(this).text() || "").split(" - ")[0].trim();
+                if (label && !order.includes(label)) order.push(label);
+            });
+        Object.keys(counts).forEach((label) => {
+            if (!order.includes(label)) order.push(label);
+        });
+
+        const colors = [
+            "bg-primary",
+            "bg-success",
+            "bg-info",
+            "bg-warning",
+            "bg-secondary",
+        ];
+        let html = `<span class="badge bg-dark fs-6">Total: ${total}</span>`;
+        order.forEach((label, index) => {
+            if (!counts[label]) return;
+            html += `<span class="badge ${colors[index % colors.length]} fs-6">${label}: ${counts[label]}</span>`;
+        });
+
+        $summary.html(html);
+    },
+
     addRow: () => {
         const dt = $("#table-items").DataTable();
 
@@ -1119,6 +1179,23 @@ let SalesPlan = {
             });
         }
 
+        if (!window._tableItemsVisitDayFilterSet) {
+            window._tableItemsVisitDayFilterSet = true;
+            $.fn.dataTable.ext.search.push(function (settings, searchData, index) {
+                if (settings.nTable.id !== "table-items") return true;
+                if (!window._activeVisitDay) return true;
+
+                const rowData = settings.aoData[index];
+                if (!rowData || !rowData.nTr) return true;
+
+                return $(rowData.nTr)
+                    .find("input[id='visit_" + window._activeVisitDay + "']")
+                    .is(":checked");
+            });
+        }
+
+        window._activeVisitDay = window._activeVisitDay || "";
+
         const dt = $("#table-items").DataTable({
             paging: true,
             pageLength: 25,
@@ -1176,12 +1253,28 @@ let SalesPlan = {
             },
             drawCallback: function () {
                 $(".dataTables_paginate > .pagination").addClass("pagination-rounded");
+                SalesPlan.updateVisitSummary();
             },
         });
 
         $("#table-items").on("change", "select#type", function () {
             if ($.fn.DataTable.isDataTable("#table-items")) {
                 $("#table-items").DataTable().draw(false);
+            }
+        });
+
+        $("#table-items").on("change", "select#visit_type", function () {
+            SalesPlan.updateVisitSummary();
+        });
+
+        $("#table-items").on("change", "input[id^='visit_']", function () {
+            if (
+                window._activeVisitDay &&
+                $.fn.DataTable.isDataTable("#table-items")
+            ) {
+                $("#table-items").DataTable().draw(false);
+            } else {
+                SalesPlan.updateVisitSummary();
             }
         });
     },
