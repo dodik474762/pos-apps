@@ -653,7 +653,7 @@ class ReportPiutangController extends Controller
                     'principal_ids' => $row->principal_ids,
                     'closing_date' => $tanggal,
                     'closed_at' => $now,
-                    'closed_by' => session('user_id'),
+                    'closed_by' => session('user_id') ?? 0,
                     'company_id' => $company_id,
                     'created_at' => $now,
                     'updated_at' => $now,
