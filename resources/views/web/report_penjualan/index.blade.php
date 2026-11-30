@@ -166,12 +166,14 @@
                                                     <th>No</th>
                                                     <th>PRINCIPAL</th>
                                                     <th>VENDOR</th>
-                                                    <th>KODE PRODUK</th>
-                                                    <th>NAMA PRODUK</th>
-                                                    <th>KODE PRODUK PRINCIPAL</th>
+                                                    <th>NOMOR INVOICE</th>
+                                                    <th>TANGGAL INVOICE</th>
                                                     <th>KATEGORI</th>
                                                     <th>BRAND</th>
                                                     <th>SUB BRAND</th>
+                                                    <th>KODE PRODUK</th>
+                                                    <th>KODE PRODUK PRINCIPAL</th>
+                                                    <th>NAMA PRODUK</th>
                                                     <th>PACKAGING</th>
                                                     <th>KODE CUSTOMER</th>
                                                     <th>NAMA CUSTOMER</th>
@@ -188,7 +190,6 @@
                                                     <th>TANGGAL</th>
                                                     <th>BULAN</th>
                                                     <th>TAHUN</th>
-                                                    <th>NOMOR INVOICE</th>
                                                     <th>QTYSOLD</th>
                                                     <th>KARTON</th>
                                                     <th>RENTENG</th>

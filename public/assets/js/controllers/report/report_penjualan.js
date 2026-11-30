@@ -248,7 +248,8 @@ let ReportPenjualan = {
                     action: newexportaction,
                 },
             ],
-            columns: [
+            columns: (() => {
+                const cols = [
                 {
                     data: "id",
                     render: function (data, type, row, meta) {
@@ -609,7 +610,37 @@ let ReportPenjualan = {
                         return "";
                     },
                 },
-            ],
+                ];
+                const take = (predicate) => {
+                    const index = cols.findIndex(predicate);
+                    return index >= 0 ? cols.splice(index, 1)[0] : null;
+                };
+                const invoiceNumber = take(
+                    (c) => c.title === "NOMOR INVOICE",
+                );
+                const category = take((c) => c.title === "KATEGORI");
+                const brand = take((c) => c.title === "BRAND");
+                const subBrand = take((c) => c.title === "SUB BRAND");
+                const vendorIndex = cols.findIndex(
+                    (c) => c.title === "VENDOR",
+                );
+                cols.splice(
+                    vendorIndex + 1,
+                    0,
+                    invoiceNumber,
+                    {
+                        data: "invoice_date",
+                        title: "TANGGAL INVOICE",
+                        render: function (data) {
+                            return data;
+                        },
+                    },
+                    category,
+                    brand,
+                    subBrand,
+                );
+                return cols;
+            })(),
         });
 
         // Tombol filter tanggal
