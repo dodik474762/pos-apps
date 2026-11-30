@@ -158,6 +158,13 @@ let ReportPromo = {
                     },
                 },
                 {
+                    data: "tipe_diskon",
+                    title: "Tipe Diskon",
+                    render: function (data, type, row) {
+                        return data ?? "-";
+                    },
+                },
+                {
                     data: "kategori_disc",
                     title: "Kategori Disc",
                     render: function (data, type, row) {
@@ -445,6 +452,20 @@ let ReportPromo = {
                 {
                     data: "principal",
                     title: "Principal",
+                    render: function (data) {
+                        return data ?? "-";
+                    },
+                },
+                {
+                    data: "beban",
+                    title: "Beban",
+                    render: function (data) {
+                        return data ?? "-";
+                    },
+                },
+                {
+                    data: "tipe_diskon",
+                    title: "Tipe Diskon",
                     render: function (data) {
                         return data ?? "-";
                     },

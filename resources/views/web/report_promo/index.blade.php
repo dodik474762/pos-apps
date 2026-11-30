@@ -113,6 +113,7 @@
                                                     <th>Date End</th>
                                                     <th>Status</th>
                                                     <th>Beban</th>
+                                                    <th>Tipe Diskon</th>
                                                     <th>Kategori Disc</th>
                                                     <th>Syarat Count</th>
                                                     <th>Free Count</th>
@@ -179,6 +180,8 @@
                                                     <th>Discount Amount</th>
                                                     <th>Discount Percent</th>
                                                     <th>Principal</th>
+                                                    <th>Beban</th>
+                                                    <th>Tipe Diskon</th>
                                                 </tr>
                                             </thead>
                                             <tbody class="list">

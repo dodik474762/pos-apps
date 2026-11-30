@@ -35,6 +35,8 @@ class ReportPromoController extends Controller
                 'ppi.status_aktif',
                 'ppi.beban',
                 'ppi.kategori_disc',
+                'ppi.additional_disc',
+                'ppi.additional_disc_type',
                 'ppid.id as detail_id',
                 'ppid.product as product_id',
                 'p.code as product_code',
@@ -47,8 +49,8 @@ class ReportPromoController extends Controller
             ->leftJoin('product as p', 'p.id', 'ppid.product')
             ->leftJoin('vendor as v', 'v.id', 'p.vendor')
             ->whereNull('ppi.deleted')
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('ppi.company_id', $company_id))
-            ->when($principal !== '', fn ($q) => $q->where('p.vendor', $principal));
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('ppi.company_id', $company_id))
+            ->when($principal !== '', fn($q) => $q->where('p.vendor', $principal));
 
         $data['recordsTotal'] = (clone $datadb)->count();
 
@@ -108,12 +110,15 @@ class ReportPromoController extends Controller
                 $datadb->orderBy('ppi.beban', $dir);
                 break;
             case '13':
-                $datadb->orderBy('ppi.kategori_disc', $dir);
+                $datadb->orderBy('ppi.beban', $dir);
                 break;
             case '14':
-                $datadb->orderByRaw('syarat_count ' . $dir);
+                $datadb->orderBy('ppi.kategori_disc', $dir);
                 break;
             case '15':
+                $datadb->orderByRaw('syarat_count ' . $dir);
+                break;
+            case '16':
                 $datadb->orderByRaw('free_count ' . $dir);
                 break;
             default:
@@ -126,7 +131,42 @@ class ReportPromoController extends Controller
             $datadb->offset((int) ($_POST['start'] ?? 0));
         }
 
-        $data['data'] = $datadb->get()->toArray();
+        $rows = $datadb->get()->toArray();
+        foreach ($rows as &$row) {
+            $row = (array) $row;
+            $beban = strtoupper(trim((string) ($row['beban'] ?? '')));
+            $kategori = strtoupper(trim((string) ($row['kategori_disc'] ?? '')));
+            $additionalDisc = (float) ($row['additional_disc'] ?? 0);
+            $additionalType = trim((string) ($row['additional_disc_type'] ?? ''));
+
+            $line = 0;
+            if ($beban === 'PRINCIPAL') {
+                if ($kategori === 'DISC PROMO') {
+                    $line = 1;
+                } elseif ($kategori === 'DISC SYARAT') {
+                    $line = 1;
+                } elseif (in_array($kategori, ['DISC SYARAT STRATA', 'DISC STRATA'], true)) {
+                    $line = 2;
+                } elseif ($kategori === 'DISC CHANNEL') {
+                    $line = 3;
+                } elseif ($additionalDisc > 0) {
+                    $line = 3;
+                } else {
+                    $line = 1;
+                }
+            } else {
+                if ($additionalDisc > 0 && $additionalType !== '') {
+                    $line = 4;
+                } else {
+                    $line = 5;
+                }
+            }
+
+            $row['tipe_diskon'] = 'Line Discount ' . $line;
+        }
+        unset($row);
+
+        $data['data'] = $rows;
         $data['draw'] = $_POST['draw'] ?? 0;
 
         return json_encode($data);
@@ -157,8 +197,8 @@ class ReportPromoController extends Controller
                 DB::raw('MIN(ppi.created_at) as created_at'),
             ])
             ->whereNull('ppi.deleted')
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('ppi.company_id', $company_id))
-            ->when($principal !== '', fn ($q) => $q->whereExists(function ($sub) use ($principal) {
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('ppi.company_id', $company_id))
+            ->when($principal !== '', fn($q) => $q->whereExists(function ($sub) use ($principal) {
                 $sub->select(DB::raw(1))
                     ->from('product_promo_item_detail as ppid')
                     ->join('product as p', 'p.id', 'ppid.product')
@@ -239,12 +279,12 @@ class ReportPromoController extends Controller
                 $join->on('sih.sales_order', 'sopi.sales_order_id')
                     ->whereNull('sih.deleted')
                     ->where('sih.status', '!=', 'CANCELED')
-                    ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('sih.company_id', $company_id));
+                    ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('sih.company_id', $company_id));
             })
             ->join('sales_order_headers as soh', function ($join) use ($company_id) {
                 $join->on('soh.id', 'sopi.sales_order_id')
                     ->whereNull('soh.deleted')
-                    ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('soh.company_id', $company_id));
+                    ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('soh.company_id', $company_id));
             })
             ->join('sales_order_details as sod', function ($join) {
                 $join->on('sod.id', 'sopi.sales_order_detail_id')
@@ -257,10 +297,10 @@ class ReportPromoController extends Controller
             ->leftJoin('karyawan as k', 'k.nik', 'usr.nik')
             ->leftJoin('unit as u', 'u.id', 'sod.unit')
             ->leftJoin('product_promo_item as ppi', 'ppi.id', 'sopi.promo')
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('sopi.company_id', $company_id))
-            ->when($principal !== '', fn ($q) => $q->where('p.vendor', $principal))
-            ->when($date_start !== '', fn ($q) => $q->whereDate('sih.invoice_date', '>=', $date_start))
-            ->when($date_end !== '', fn ($q) => $q->whereDate('sih.invoice_date', '<=', $date_end))
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('sopi.company_id', $company_id))
+            ->when($principal !== '', fn($q) => $q->where('p.vendor', $principal))
+            ->when($date_start !== '', fn($q) => $q->whereDate('sih.invoice_date', '>=', $date_start))
+            ->when($date_end !== '', fn($q) => $q->whereDate('sih.invoice_date', '<=', $date_end))
             ->select([
                 'sopi.id',
                 'sih.invoice_number',
@@ -279,6 +319,10 @@ class ReportPromoController extends Controller
                 'sod.qty',
                 'u.name as unit_name',
                 'v.nama_vendor as principal',
+                'ppi.beban',
+                'ppi.kategori_disc',
+                'ppi.additional_disc',
+                'ppi.additional_disc_type',
             ]);
 
         $data['recordsTotal'] = (clone $datadb)->count();
@@ -358,7 +402,42 @@ class ReportPromoController extends Controller
             $datadb->offset((int) ($_POST['start'] ?? 0));
         }
 
-        $data['data'] = $datadb->get()->toArray();
+        $rows = $datadb->get()->toArray();
+        foreach ($rows as &$row) {
+            $row = (array) $row;
+            $beban = strtoupper(trim((string) ($row['beban'] ?? '')));
+            $kategori = strtoupper(trim((string) ($row['kategori_disc'] ?? '')));
+            $additionalDisc = (float) ($row['additional_disc'] ?? 0);
+            $additionalType = trim((string) ($row['additional_disc_type'] ?? ''));
+
+            $line = 0;
+            if ($beban === 'PRINCIPAL') {
+                if ($kategori === 'DISC PROMO') {
+                    $line = 1;
+                } elseif ($kategori === 'DISC SYARAT') {
+                    $line = 1;
+                } elseif (in_array($kategori, ['DISC SYARAT STRATA', 'DISC STRATA'], true)) {
+                    $line = 2;
+                } elseif ($kategori === 'DISC CHANNEL') {
+                    $line = 3;
+                } elseif ($additionalDisc > 0) {
+                    $line = 3;
+                } else {
+                    $line = 1;
+                }
+            } else {
+                if ($additionalDisc > 0 && $additionalType !== '') {
+                    $line = 4;
+                } else {
+                    $line = 5;
+                }
+            }
+
+            $row['tipe_diskon'] = 'Line Discount ' . $line;
+        }
+        unset($row);
+
+        $data['data'] = $rows;
         $data['draw'] = $_POST['draw'] ?? 0;
 
         return json_encode($data);
