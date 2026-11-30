@@ -123,12 +123,16 @@ class CustomerController extends Controller
                 'dc.keterangan as visit_pattern_name',
                 'sph.salesman',
                 'sls.name as salesman_name',
-                'kry.nama_lengkap'
+                'kry.nama_lengkap',
+                'p.nama_pasar as pasar_name'
             ])
             ->join('customer_category as cc', 'cc.id', 'm.customer_category')
             ->leftJoin('region as r', 'r.id', '=', 'm.kota')
             ->leftJoin('region as k', 'k.id', '=', 'm.kecamatan')
             ->leftJoin('region as kl', 'kl.id', '=', 'm.kelurahan')
+            ->leftJoin('pasar as p', function ($q) {
+                $q->on('p.id', '=', 'm.pasar')->whereNull('p.deleted');
+            })
             ->leftJoin('sales_plan_detail_route as spdr', function ($q) {
                 return $q->on('spdr.customer_id', '=', 'm.id')->where('spdr.pjp_status', '!=', 'EXTRA CALL');
             })

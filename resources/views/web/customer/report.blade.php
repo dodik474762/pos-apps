@@ -89,6 +89,8 @@
                                                     <th>No. HP</th>
                                                     <th>Channel Outlet</th>
                                                     <th>Sub Channel Outlet</th>
+                                                    <th>ID Pasar</th>
+                                                    <th>Nama Pasar</th>
                                                     <th>Kota</th>
                                                     <th>Kecamatan</th>
                                                     <th>Kelurahan</th>

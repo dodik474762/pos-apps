@@ -1072,6 +1072,11 @@ let Customer = {
     getDataReport: async () => {
         let tableData = $("table#table-data-customer-report");
 
+        const aksesSession = ($("#akses_session").val() || "").toLowerCase();
+        const hideWilayah = ["supervisor sales", "partnership"].includes(
+            aksesSession,
+        );
+
         var data = tableData.DataTable({
             processing: true,
             serverSide: true,
@@ -1166,13 +1171,22 @@ let Customer = {
                     data: "sub_channel_outlet",
                 },
                 {
+                    data: "pasar",
+                },
+                {
+                    data: "pasar_name",
+                },
+                {
                     data: "city_name",
+                    visible: !hideWilayah,
                 },
                 {
                     data: "kecamatan_name",
+                    visible: !hideWilayah,
                 },
                 {
                     data: "kelurahan_name",
+                    visible: !hideWilayah,
                 },
                 {
                     data: "visit_pattern_name",
