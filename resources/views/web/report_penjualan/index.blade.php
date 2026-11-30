@@ -11,6 +11,7 @@
     @if ($akses->report_penjualan->view == 1)
         <input type="hidden" id="update" value="{{ $akses->report_penjualan->update }}">
         <input type="hidden" id="delete" value="{{ $akses->report_penjualan->delete }}">
+        <input type="hidden" id="akses_session" value="{{ strtolower(session('akses')) }}">
         <button type="button" id="confirm-delete-btn" class="" style="display: none;" data-bs-toggle="modal"
             data-bs-target="#konfirmasi-delete"></button>
         <div id="content-confirm-delete"></div>

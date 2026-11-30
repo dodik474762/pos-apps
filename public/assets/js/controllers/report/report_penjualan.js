@@ -199,6 +199,10 @@ let ReportPenjualan = {
         let tableData = $("table#table-data");
 
         let deleteAction = $("#delete").val();
+        const aksesSession = ($("#akses_session").val() || "").toLowerCase();
+        const hideCogs = !(
+            aksesSession === "superadmin" || aksesSession === "bod"
+        );
 
         var data = tableData.DataTable({
             processing: true,
@@ -606,6 +610,7 @@ let ReportPenjualan = {
                 {
                     data: "so_date",
                     title: "COGS",
+                    visible: !hideCogs,
                     render: function (data, type, row) {
                         return "";
                     },
@@ -659,6 +664,11 @@ let ReportPenjualan = {
 
     getDataDetailDiskon: async () => {
         let tableData = $("table#table-data-detail-diskon");
+
+        const aksesSession = ($("#akses_session").val() || "").toLowerCase();
+        const hideCogs = !(
+            aksesSession === "superadmin" || aksesSession === "bod"
+        );
 
         var data = tableData.DataTable({
             processing: true,
@@ -1051,6 +1061,7 @@ let ReportPenjualan = {
                 {
                     data: "so_date",
                     title: "COGS",
+                    visible: !hideCogs,
                     render: function (data, type, row) {
                         return "";
                     },
