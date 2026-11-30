@@ -294,22 +294,33 @@ class ClosingStockController extends Controller
         try {
             $company_id = session('id_company');
 
+            // Jika parameter tanggal kosong, default ke tanggal hari ini.
+            $isDateEmpty   = empty($params['tanggal']);
+            $requestedDate = $isDateEmpty ? date('Y-m-d') : Carbon::parse($params['tanggal'])->format('Y-m-d');
+            if ($isDateEmpty) {
+                $params['tanggal'] = $requestedDate;
+            }
+
             $closing = StockClosing::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
-                ->where('closing_date', $params['tanggal'])->first();
+                ->where('closing_date', $requestedDate)->first();
             if (!empty($closing)) {
                 DB::rollBack();
-                $result['message'] = 'Tanggal ' . date('d F Y', strtotime($params['tanggal'])) . ' sudah di-closing.';
+                $result['message'] = 'Tanggal ' . date('d F Y', strtotime($requestedDate)) . ' sudah di-closing.';
                 return response()->json($result);
             }
 
             // ===== WARNING: pastikan tanggal closing sebelumnya sudah di-closing =====
-            $requestedDate = Carbon::parse($params['tanggal'])->format('Y-m-d');
-            $prevDate      = Carbon::parse($requestedDate)->subDay()->format('Y-m-d');
+            $prevDate = Carbon::parse($requestedDate)->subDay()->format('Y-m-d');
 
             $lastClosing = StockClosing::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
                 ->where('closing_date', '<', $requestedDate)
                 ->orderBy('closing_date', 'desc')
                 ->first();
+
+            // Jika tanggal kosong, acuan tanggal sebelumnya diambil dari closing terakhir.
+            if ($isDateEmpty && !empty($lastClosing)) {
+                $prevDate = Carbon::parse($lastClosing->closing_date)->format('Y-m-d');
+            }
 
             // Jika sudah pernah ada closing sebelumnya, tanggal tepat sebelum tanggal
             // yang akan di-closing harus sudah di-closing (tidak boleh ada tanggal bolong)
@@ -327,6 +338,11 @@ class ClosingStockController extends Controller
             $stockClosing->save();
 
             /* recalculate stock cards untuk tanggal yang di-closing */
+            // Jika tanggal kosong, mulai recalculate dari closing terakhir.
+            $recalcStartDate = ($isDateEmpty && !empty($lastClosing))
+                ? Carbon::parse($lastClosing->closing_date)->format('Y-m-d')
+                : $params['tanggal'];
+
             $product_stock = ProductStock::when($company_id !== null && $company_id !== '', fn($q) => $q->where('product_stock.company_id', $company_id))
                 ->select([
                     'product_stock.product',
@@ -336,7 +352,7 @@ class ClosingStockController extends Controller
                 ->whereNull('p.deleted')->get();
 
             foreach ($product_stock as $key => $value) {
-                recalculateFrom($value->product_code, $params['tanggal'], $params['tanggal'], 1, null, null, $company_id);
+                recalculateFrom($value->product_code, $recalcStartDate, $params['tanggal'], 1, null, null, $company_id);
             }
 
 
