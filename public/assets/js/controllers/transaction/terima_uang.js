@@ -59,6 +59,7 @@ let TerimaUang = {
         let data = {
             visit_date: $("#filterDate").val() || null,
             salesman: $("#salesman").val() || null,
+            packing_list: $("#packing_list").val() || null,
             items: TerimaUang.getPostItem(),
         };
 

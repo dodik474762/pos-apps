@@ -5,6 +5,10 @@ namespace App\Http\Controllers\api\Transaction;
 use App\Http\Controllers\Controller;
 use App\Models\Master\AccountMapping;
 use App\Models\Master\Currency;
+use App\Models\Transaction\PackingList;
+use App\Models\Transaction\PackingListDo;
+use App\Models\Transaction\PackingListSalesman;
+use App\Models\Transaction\PackingListSalesmanInvoice;
 use App\Models\Transaction\ReceivePaymentDetail;
 use App\Models\Transaction\ReceivePaymentHeader;
 use App\Models\Transaction\SalesOrderHeader;
@@ -35,14 +39,14 @@ class TerimaUangController extends Controller
             $kasBesar = AccountMapping::where('module', 'RECEIVED_CASH')
                 ->where('account_type', 'kas besar')
                 ->where('remarks', $data['type'])
-                ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+                ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
                 ->with('account') // kalau kamu pakai relasi
                 ->first();
 
             $terimaUangAcc = AccountMapping::where('module', 'RECEIVED_CASH')
                 ->where('account_type', $data['type'] == 'pending' ? 'penerimaan uang' : 'bank')
                 ->where('remarks', $data['type'])
-                ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+                ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
                 ->with('account')
                 ->first();
 
@@ -57,9 +61,36 @@ class TerimaUangController extends Controller
             }
 
             $exisReceived = ReceivePaymentHeader::where('salesman', $data['salesman'])->where('visit_date', $data['visit_date'])
-                ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+                ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
                 ->first();
             $header = empty($exisReceived) ? new ReceivePaymentHeader() : $exisReceived;
+
+            // Tentukan set invoice yang termasuk PL terpilih agar submit satu PL
+            // tidak menghapus data PL lain pada salesman & tanggal yang sama.
+            $packingList = $data['packing_list'] ?? null;
+            $plInvoiceIds = [];
+            if (!empty($packingList) && $packingList !== 'admin') {
+                if (substr($packingList, 0, 2) === 'PL') {
+                    $pl = PackingList::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+                        ->where('packing_list_no', $packingList)->first();
+                    if ($pl) {
+                        $plInvoiceIds = PackingListDo::join('delivery_order_header as doh', 'doh.id', 'packing_list_do.delivery_order_id')
+                            ->join('sales_order_headers as soh', 'soh.id', 'doh.so_id')
+                            ->join('sales_invoice_header as sih', function ($q) {
+                                return $q->on('sih.sales_order', 'doh.so_id')->whereNull('sih.deleted');
+                            })
+                            ->where('packing_list_do.packing_list_id', $pl->id)
+                            ->pluck('sih.id')->toArray();
+                    }
+                } elseif (substr($packingList, 0, 2) === 'PT') {
+                    $pl = PackingListSalesman::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+                        ->where('packing_list_no', $packingList)->first();
+                    if ($pl) {
+                        $plInvoiceIds = PackingListSalesmanInvoice::where('packing_list_id', $pl->id)
+                            ->pluck('invoice_id')->toArray();
+                    }
+                }
+            }
 
             if (empty($exisReceived)) {
                 $header->code = generateNoReceivedCashier($company_id);
@@ -92,11 +123,30 @@ class TerimaUangController extends Controller
 
             $total_amount = 0;
 
-            ReceivePaymentDetail::where('receive_id', $hdrId)
-                ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
-                ->delete();
+            $isPackingListSelected = !empty($packingList) && $packingList !== 'admin';
+            if ($isPackingListSelected && !empty($plInvoiceIds)) {
+                ReceivePaymentDetail::where('receive_id', $hdrId)
+                    ->whereIn('invoice_id', $plInvoiceIds)
+                    ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+                    ->delete();
+            } elseif (!$isPackingListSelected) {
+                // perilaku asli: submit tanpa PL mengganti seluruh detail header
+                ReceivePaymentDetail::where('receive_id', $hdrId)
+                    ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+                    ->delete();
+            } else {
+                $submittedInvoiceIds = collect($data['items'])->pluck('invoice_id')->filter()->all();
+                if (!empty($submittedInvoiceIds)) {
+                    ReceivePaymentDetail::where('receive_id', $hdrId)
+                        ->whereIn('invoice_id', $submittedInvoiceIds)
+                        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+                        ->delete();
+                }
+            }
 
-            $line = 1;
+            $line = (int) (ReceivePaymentDetail::where('receive_id', $hdrId)
+                ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+                ->max('line_no') ?? 0) + 1;
             foreach ($data['items'] as $key => $value) {
                 $value['amount_paid'] = $value['amount_paid'] == '' ? 0 : $value['amount_paid'];
                 $detail = new ReceivePaymentDetail();
@@ -113,6 +163,9 @@ class TerimaUangController extends Controller
                 $total_amount += $value['amount_paid'];
             }
 
+            $total_amount = (float) ReceivePaymentDetail::where('receive_id', $hdrId)
+                ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+                ->sum('amount_paid');
             $header->total_amount = $total_amount;
             $header->save();
 
@@ -123,7 +176,7 @@ class TerimaUangController extends Controller
                 }
             }
 
-            $currency = Currency::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->where('code', 'IDR')->first();
+            $currency = Currency::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->where('code', 'IDR')->first();
             $currencyId = $currency->id;
             postingGL($reference, $kasBesar->account_id, $kasBesar->account->account_name, $kasBesar->cd, ($total_amount), $currencyId);
             postingGL($reference, $terimaUangAcc->account_id, $terimaUangAcc->account->account_name, $terimaUangAcc->cd, ($total_amount), $currencyId);
