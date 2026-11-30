@@ -241,6 +241,7 @@ let SalesInvoice = {
 
         let updateAction = $("#update").val();
         let deleteAction = $("#delete").val();
+        let printAction = $("#akses_print").val();
 
         var data = tableData.DataTable({
             processing: true,
@@ -406,10 +407,13 @@ let SalesInvoice = {
                     data: "id",
                     render: function (data, type, row) {
                         const akses_session = $('#akses_session').val();
-                        var html = `<a href='${url.base_url(
-                            SalesInvoice.module()
-                        )}cetak?id=${data}' data_id="${row.id
-                            }" class="btn btn-info editable-submit btn-sm waves-effect waves-light"><i class="bx bx-printer"></i></a>&nbsp;`;
+                        var html = "";
+                        if (printAction == 1) {
+                            html += `<a href='${url.base_url(
+                                SalesInvoice.module()
+                            )}cetak?id=${data}' data_id="${row.id
+                                }" class="btn btn-info editable-submit btn-sm waves-effect waves-light"><i class="bx bx-printer"></i></a>&nbsp;`;
+                        }
                         html += `<button type="button" data_id="${row.id}" data_number="${row.invoice_number || ''}" onclick="SalesInvoice.showCorrectionHistory(this, event)" class="btn btn-secondary btn-sm waves-effect waves-light" title="Riwayat Koreksi"><i class="bx bx-history"></i></button>&nbsp;`;
                         html += `<a href='${url.base_url(
                             SalesInvoice.module()
@@ -851,6 +855,7 @@ let SalesInvoice = {
 
         let updateAction = $("#update").val();
         let deleteAction = $("#delete").val();
+        let printAction = $("#akses_print").val();
 
         var data = tableData.DataTable({
             processing: true,
@@ -998,10 +1003,13 @@ let SalesInvoice = {
                 {
                     data: "id",
                     render: function (data, type, row) {
-                        var html = `<a href='${url.base_url(
-                            SalesInvoice.module()
-                        )}cetak?id=${data}' data_id="${row.id
-                            }" class="btn btn-info editable-submit btn-sm waves-effect waves-light"><i class="bx bx-printer"></i></a>&nbsp;`;
+                        var html = "";
+                        if (printAction == 1) {
+                            html += `<a href='${url.base_url(
+                                SalesInvoice.module()
+                            )}cetak?id=${data}' data_id="${row.id
+                                }" class="btn btn-info editable-submit btn-sm waves-effect waves-light"><i class="bx bx-printer"></i></a>&nbsp;`;
+                        }
                         if (updateAction == 1) {
                             html += `<a href='${url.base_url(
                                 SalesInvoice.module()

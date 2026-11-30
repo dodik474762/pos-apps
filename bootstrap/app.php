@@ -49,6 +49,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'api_mobile/transaksi/packing_list/confirmDeliver',
             'api_mobile/transaksi/packing_list_pr/getData',
             'api_mobile/transaksi/packing_list_pr/confirmDeliver',
+            'api/report/report_piutang/closing',
+            'api/transaksi/closing-stock/closing',
             'billing/webhook/*',
             // Tambahkan URI webhook atau callback eksternal lainnya di sini
         ]);

@@ -2,6 +2,7 @@
     @if ($akses->sales_order->view == 1)
         <input type="hidden" id="update" value="{{ $akses->sales_order->update }}">
         <input type="hidden" id="delete" value="{{ $akses->sales_order->delete }}">
+        <input type="hidden" id="akses_print" value="{{ $akses->sales_order->print }}">
         <button type="button" id="confirm-delete-btn" class="" style="display: none;" data-bs-toggle="modal"
             data-bs-target="#konfirmasi-delete"></button>
         <div id="content-confirm-delete"></div>

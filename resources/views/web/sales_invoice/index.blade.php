@@ -2,6 +2,7 @@
     @if ($akses->sales_invoice->view == 1)
         <input type="hidden" id="update" value="{{ $akses->sales_invoice->update }}">
         <input type="hidden" id="delete" value="{{ $akses->sales_invoice->delete }}">
+        <input type="hidden" id="akses_print" value="{{ $akses->sales_invoice->print }}">
         <input type="hidden" id="akses_session" value="{{ strtolower($akses_session) }}">
         <button type="button" id="confirm-delete-btn" class="" style="display: none;" data-bs-toggle="modal"
             data-bs-target="#konfirmasi-delete"></button>
@@ -112,28 +113,30 @@
                                         </button>
                                     </div>
                                 </div>
-                                <div class="col-xxl-2 col-sm-4">
-                                    <div>
-                                        <label for="">&nbsp;</label>
-                                        <button type="button" class="btn btn-primary w-100"
-                                            url="{{ route('sales-invoice-print-all') }}"
-                                            onclick="SalesInvoice.search(this, '');"> <i
-                                                class="ri-equalizer-fill me-1 align-bottom"></i>
-                                            Print All Invoice
-                                        </button>
+                                @if ($akses->sales_invoice->print == 1)
+                                    <div class="col-xxl-2 col-sm-4">
+                                        <div>
+                                            <label for="">&nbsp;</label>
+                                            <button type="button" class="btn btn-primary w-100"
+                                                url="{{ route('sales-invoice-print-all') }}"
+                                                onclick="SalesInvoice.search(this, '');"> <i
+                                                    class="ri-equalizer-fill me-1 align-bottom"></i>
+                                                Print All Invoice
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="col-xxl-2 col-sm-4">
-                                    <div>
-                                        <label for="">&nbsp;</label>
-                                        <button type="button" class="btn btn-primary w-100"
-                                            url="{{ route('sales-invoice-print-all') }}"
-                                            onclick="SalesInvoice.search(this, 'reprint');"> <i
-                                                class="ri-equalizer-fill me-1 align-bottom"></i>
-                                            Invoice Reprint
-                                        </button>
+                                    <div class="col-xxl-2 col-sm-4">
+                                        <div>
+                                            <label for="">&nbsp;</label>
+                                            <button type="button" class="btn btn-primary w-100"
+                                                url="{{ route('sales-invoice-print-all') }}"
+                                                onclick="SalesInvoice.search(this, 'reprint');"> <i
+                                                    class="ri-equalizer-fill me-1 align-bottom"></i>
+                                                Invoice Reprint
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
+                                @endif
                                 <!--end col-->
                             </div>
                             <!--end row-->

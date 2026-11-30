@@ -155,6 +155,7 @@ let SalesOrder = {
 
         let updateAction = $("#update").val();
         let deleteAction = $("#delete").val();
+        let printAction = $("#akses_print").val();
 
         var data = tableData.DataTable({
             processing: true,
@@ -268,10 +269,13 @@ let SalesOrder = {
                 {
                     data: "id",
                     render: function (data, type, row) {
-                        var html = `<a href='${url.base_url(
-                            SalesOrder.module(),
-                        )}cetak?id=${data}' data_id="${row.id
-                            }" class="btn btn-info editable-submit btn-sm waves-effect waves-light"><i class="bx bx-printer"></i></a>&nbsp;`;
+                        var html = "";
+                        if (printAction == 1) {
+                            html += `<a href='${url.base_url(
+                                SalesOrder.module(),
+                            )}cetak?id=${data}' data_id="${row.id
+                                }" class="btn btn-info editable-submit btn-sm waves-effect waves-light"><i class="bx bx-printer"></i></a>&nbsp;`;
+                        }
                         html += `<a href='${url.base_url(
                             SalesOrder.module(),
                         )}detail?id=${data}' data_id="${row.id
