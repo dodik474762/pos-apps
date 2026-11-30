@@ -497,7 +497,9 @@ class ReportPenjualanController extends Controller
                 if ($beban === 'PRINCIPAL') {
                     if ($kategori === 'DISC PROMO') {
                         $line = 1;
-                    } elseif (in_array($kategori, ['DISC SYARAT STRATA', 'DISC SYARAT', 'DISC STRATA'], true)) {
+                    } elseif ($kategori === 'DISC SYARAT') {
+                        $line = 1;
+                    } elseif (in_array($kategori, ['DISC SYARAT STRATA', 'DISC STRATA'], true)) {
                         $line = 2;
                     } elseif ($kategori === 'DISC CHANNEL') {
                         $line = 3;
