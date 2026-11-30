@@ -134,7 +134,9 @@
                                     <select name="" id="price_list" class="form-control">
                                         <option value="">PILIH</option>
                                         @foreach ($data_price_list as $item)
-                                            <option value="{{ $item->id }}">{{ $item->name }}</option>
+                                            <option value="{{ $item->id }}"
+                                                {{ (isset($data->price_list) && $data->price_list == $item->id) || (!isset($data->price_list) && $item->name == 'RETAIL') ? 'selected' : '' }}>
+                                                {{ $item->name }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -185,7 +187,7 @@
                                         <option value="">PILIH</option>
                                         @foreach ($channels as $item)
                                             <option value="{{ $item->term_id }}"
-                                                {{ isset($data->channel_outlet) ? ($data->channel_outlet == $item->term_id ? 'selected' : '') : '' }}>
+                                                {{ isset($data->channel_outlet) ? ($data->channel_outlet == $item->term_id ? 'selected' : '') : ($item->term_id == 'RETAIL UMUM' ? 'selected' : '') }}>
                                                 {{ $item->keterangan }}</option>
                                         @endforeach
                                     </select>
@@ -310,7 +312,7 @@
                                         <option value="">PILIH</option>
                                         @foreach ($sub_channels as $item)
                                             <option value="{{ $item->term_id }}"
-                                                {{ isset($data->sub_channel_outlet) ? ($data->sub_channel_outlet == $item->term_id ? 'selected' : '') : '' }}>
+                                                {{ isset($data->sub_channel_outlet) ? ($data->sub_channel_outlet == $item->term_id ? 'selected' : '') : ($item->term_id == 'RT-RETAIL UMUM' ? 'selected' : '') }}>
                                                 {{ $item->keterangan }}</option>
                                         @endforeach
                                     </select>
