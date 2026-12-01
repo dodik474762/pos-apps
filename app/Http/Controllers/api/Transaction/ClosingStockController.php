@@ -292,7 +292,7 @@ class ClosingStockController extends Controller
 
         DB::beginTransaction();
         try {
-            $company_id = session('id_company');
+            $company_id = session('id_company') ?? 1;
 
             // Jika parameter tanggal kosong, default ke tanggal hari ini.
             $isDateEmpty   = empty($params['tanggal']);
