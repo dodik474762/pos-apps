@@ -614,6 +614,7 @@ let ReportPenjualan = {
                 {
                     data: "harga_beli",
                     title: "HARGA BELI",
+                    visible: !hideCogs,
                     render: function (data, type, row) {
                         let value = parseFloat(data);
                         return isNaN(value) ? 0 : value;
@@ -1081,6 +1082,7 @@ let ReportPenjualan = {
                 {
                     data: "harga_beli",
                     title: "HARGA BELI",
+                    visible: !hideCogs,
                     render: function (data, type, row) {
                         let value = parseFloat(data);
                         return isNaN(value) ? 0 : value;
@@ -2468,6 +2470,9 @@ let ReportPenjualan = {
         const hideAlamat =
             aksesSession === "supervisor sales" ||
             aksesSession === "partnership";
+        const hideCogs = !(
+            aksesSession === "superadmin" || aksesSession === "bod"
+        );
 
         // variable untuk tracking invoice terakhir yang sudah tampil discount-nya
         let lastInvoiceDiscount = null;
@@ -2667,6 +2672,7 @@ let ReportPenjualan = {
                 {
                     data: "harga_beli",
                     title: "HARGA BELI",
+                    visible: !hideCogs,
                     render: function (data, type, row) {
                         let value = parseFloat(data);
                         return isNaN(value) ? 0 : value;
@@ -2743,6 +2749,18 @@ let ReportPenjualan = {
                     className: "text-end",
                     render: function (data, type, row) {
                         return data ?? "";
+                    },
+                },
+                {
+                    data: "qty_terbesar",
+                    title: "COGS",
+                    visible: !hideCogs,
+                    render: function (data, type, row) {
+                        let qtyKarton = parseFloat(row.qty_terbesar ?? 0);
+                        let hargaBeli = parseFloat(row.harga_beli ?? 0);
+                        qtyKarton = isNaN(qtyKarton) ? 0 : qtyKarton;
+                        hargaBeli = isNaN(hargaBeli) ? 0 : hargaBeli;
+                        return Math.round(qtyKarton * hargaBeli * 100) / 100;
                     },
                 },
             ],

@@ -24,6 +24,7 @@
                 <th>TOTAL HARGA</th>
                 <th>NAMA KATEGORI PELANGGAN</th>
                 <th>CHANNEL</th>
+                <th>COGS</th>
             </tr>
         </thead>
         <tbody class="list">
