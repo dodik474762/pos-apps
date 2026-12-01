@@ -203,6 +203,9 @@ let ReportPenjualan = {
         const hideCogs = !(
             aksesSession === "superadmin" || aksesSession === "bod"
         );
+        const hideAlamat =
+            aksesSession === "supervisor sales" ||
+            aksesSession === "partnership";
 
         var data = tableData.DataTable({
             processing: true,
@@ -362,6 +365,7 @@ let ReportPenjualan = {
                 {
                     data: "alamat",
                     title: "ALAMAT",
+                    visible: !hideAlamat,
                     className: "text-end",
                     render: function (data, type, row) {
                         return data ?? "";
@@ -608,11 +612,23 @@ let ReportPenjualan = {
                     },
                 },
                 {
+                    data: "harga_beli",
+                    title: "HARGA BELI",
+                    render: function (data, type, row) {
+                        let value = parseFloat(data);
+                        return isNaN(value) ? 0 : value;
+                    },
+                },
+                {
                     data: "so_date",
                     title: "COGS",
                     visible: !hideCogs,
                     render: function (data, type, row) {
-                        return "";
+                        let qtyKarton = parseFloat(row.qty_karton ?? 0);
+                        let hargaBeli = parseFloat(row.harga_beli ?? 0);
+                        qtyKarton = isNaN(qtyKarton) ? 0 : qtyKarton;
+                        hargaBeli = isNaN(hargaBeli) ? 0 : hargaBeli;
+                        return Math.round(qtyKarton * hargaBeli * 100) / 100;
                     },
                 },
                 ];
@@ -669,6 +685,9 @@ let ReportPenjualan = {
         const hideCogs = !(
             aksesSession === "superadmin" || aksesSession === "bod"
         );
+        const hideAlamat =
+            aksesSession === "supervisor sales" ||
+            aksesSession === "partnership";
 
         var data = tableData.DataTable({
             processing: true,
@@ -829,6 +848,7 @@ let ReportPenjualan = {
                 {
                     data: "alamat",
                     title: "ALAMAT",
+                    visible: !hideAlamat,
                     className: "text-end",
                     render: function (data, type, row) {
                         return data ?? "";
@@ -1059,11 +1079,23 @@ let ReportPenjualan = {
                     },
                 },
                 {
+                    data: "harga_beli",
+                    title: "HARGA BELI",
+                    render: function (data, type, row) {
+                        let value = parseFloat(data);
+                        return isNaN(value) ? 0 : value;
+                    },
+                },
+                {
                     data: "so_date",
                     title: "COGS",
                     visible: !hideCogs,
                     render: function (data, type, row) {
-                        return "";
+                        let qtyKarton = parseFloat(row.qty_karton ?? 0);
+                        let hargaBeli = parseFloat(row.harga_beli ?? 0);
+                        qtyKarton = isNaN(qtyKarton) ? 0 : qtyKarton;
+                        hargaBeli = isNaN(hargaBeli) ? 0 : hargaBeli;
+                        return Math.round(qtyKarton * hargaBeli * 100) / 100;
                     },
                 },
             ],
@@ -2432,6 +2464,10 @@ let ReportPenjualan = {
         let tableData = $("table#table-data-per-barang");
 
         let deleteAction = $("#delete").val();
+        const aksesSession = ($("#akses_session").val() || "").toLowerCase();
+        const hideAlamat =
+            aksesSession === "supervisor sales" ||
+            aksesSession === "partnership";
 
         // variable untuk tracking invoice terakhir yang sudah tampil discount-nya
         let lastInvoiceDiscount = null;
@@ -2568,6 +2604,7 @@ let ReportPenjualan = {
                 {
                     data: "alamat",
                     title: "ALAMAT",
+                    visible: !hideAlamat,
                     className: "text-end",
                     render: function (data, type, row) {
                         return data ?? "";
@@ -2625,6 +2662,14 @@ let ReportPenjualan = {
                         if (satuan === "terkecil") return row.price_terkecil ?? data;
                         if (satuan === "terbesar") return row.price_terbesar ?? data;
                         return data ?? "";
+                    },
+                },
+                {
+                    data: "harga_beli",
+                    title: "HARGA BELI",
+                    render: function (data, type, row) {
+                        let value = parseFloat(data);
+                        return isNaN(value) ? 0 : value;
                     },
                 },
                 {

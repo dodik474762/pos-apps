@@ -207,6 +207,7 @@
                                                     <th>NET AMOUNT</th>
                                                     <th>NO FAKTUR PAJAK</th>
                                                     <th>TGL FAKTUR PAJAK</th>
+                                                    <th>HARGA BELI</th>
                                                     <th>COGS</th>
                                                 </tr>
                                             </thead>

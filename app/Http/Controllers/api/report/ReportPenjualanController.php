@@ -29,6 +29,7 @@ class ReportPenjualanController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $costCompany = ($company_id !== null && $company_id !== '') ? ' AND puc.company_id = ' . (int) $company_id : '';
 
         // ============================================================
         // RETUR (tidak berubah)
@@ -273,7 +274,17 @@ class ReportPenjualanController extends Controller
                 'sr_data.return_date',
                 'sr_data.qty_return_formatted',
                 'ps.nama_pasar',
-                'p.model_number'
+                'p.model_number',
+                DB::raw("
+                    (
+                        SELECT ROUND(puc.cost, 2)
+                        FROM product_uom_cost puc
+                        WHERE puc.product = g.product_id
+                          AND puc.is_active = 1{$costCompany}
+                        ORDER BY puc.date_start DESC, puc.id DESC
+                        LIMIT 1
+                    ) as harga_beli
+                "),
             ])
             ->distinct()
             ->join('customer as c', 'c.id', 'm.customer_id')
@@ -569,6 +580,7 @@ class ReportPenjualanController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $costCompany = ($company_id !== null && $company_id !== '') ? ' AND puc.company_id = ' . (int) $company_id : '';
 
         // Detail SO yang punya promo item (distinct supaya join tidak menggandakan baris)
         $promoDetail = DB::table('sales_order_promo_item')
@@ -726,6 +738,16 @@ class ReportPenjualanController extends Controller
                 'price_terkecil.price as price_terkecil',
                 'price_terbesar.price as price_terbesar',
                 'g.sales_order_detail_id',
+                DB::raw("
+                    (
+                        SELECT ROUND(puc.cost, 2)
+                        FROM product_uom_cost puc
+                        WHERE puc.product = g.product_id
+                          AND puc.is_active = 1{$costCompany}
+                        ORDER BY puc.date_start DESC, puc.id DESC
+                        LIMIT 1
+                    ) as harga_beli
+                "),
             ])
             ->distinct()
             ->join('customer as c', 'c.id', 'm.customer_id')
