@@ -556,6 +556,7 @@ let DashboardReturn = {
             ["Tanggal DO", header.do_date || "-"],
             ["No. PL", header.packing_list_no || "-"],
             ["Tanggal PL", header.packing_date || "-"],
+            ["Ekspedisi", header.expedition_name || "-"],
             ["Customer", (header.customer_code ? header.customer_code + " - " : "") + (header.nama_customer || "-")],
             ["Tipe Retur", header.return_type || "-"],
             ["Sumber Retur", sourceLabel],

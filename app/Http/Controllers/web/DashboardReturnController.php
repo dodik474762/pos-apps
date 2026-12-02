@@ -413,6 +413,7 @@ class DashboardReturnController extends Controller
         $header->do_date = null;
         $header->packing_list_no = null;
         $header->packing_date = null;
+        $header->expedition_name = null;
         if (! empty($header->invoice_sales_order) || ! empty($header->invoice_do_id)) {
             $documents = DB::table('delivery_order_header as doh')
                 ->whereNull('doh.deleted')
@@ -438,12 +439,13 @@ class DashboardReturnController extends Controller
                     })
                     ->where('pld.delivery_order_id', $documents->id)
                     ->orderByDesc('pl.id')
-                    ->select(['pl.packing_list_no', 'pl.packing_date'])
+                    ->select(['pl.packing_list_no', 'pl.packing_date', 'pl.expedition_name'])
                     ->first();
 
                 if (! empty($packingList)) {
                     $header->packing_list_no = $packingList->packing_list_no;
                     $header->packing_date = $packingList->packing_date;
+                    $header->expedition_name = $packingList->expedition_name;
                 }
             }
         }
