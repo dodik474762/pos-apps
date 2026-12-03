@@ -116,6 +116,9 @@ class TerimaUangController extends Controller
             $header->visit_date = $data['visit_date'];
             $header->total_amount = empty($exisReceived) ? 0 : $header->total_amount;
             $header->type_trans = 'salesman';
+            if (!empty($packingList)) {
+                $header->pl_number = $packingList;
+            }
             $header->save();
 
             $hdrId = $header->id;
