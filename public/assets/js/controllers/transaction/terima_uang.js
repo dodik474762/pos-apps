@@ -44,11 +44,38 @@ let TerimaUang = {
 
             const checked = $row.find("input.check-item").is(":checked");
             if (checked) {
-                result.push({
-                    invoice_id: $row.attr("invoice_id") || null,
-                    amount_paid: $row.find("#amount_paid").val() || "",
-                    payment_type: $row.find("#payment_type").val() || "CASH",
+                const invoice_id = $row.attr("invoice_id") || null;
+                const $lines = $(
+                    ".payment-breakdown-all-" + invoice_id
+                ).find(".payment-line");
+                const lines = [];
+
+                $lines.each((lineIndex, lineElm) => {
+                    const $line = $(lineElm);
+                    const amount = $line
+                        .find(".payment-line-amount")
+                        .val();
+                    if (amount !== "" && parseFloat(amount) > 0) {
+                        lines.push({
+                            invoice_id: invoice_id,
+                            amount_paid: amount,
+                            payment_type:
+                                $line.find(".payment-line-type").val() ||
+                                "CASH",
+                        });
+                    }
                 });
+
+                if (lines.length > 0) {
+                    result.push(...lines);
+                } else {
+                    result.push({
+                        invoice_id: invoice_id,
+                        amount_paid: $row.find("#amount_paid").val() || "",
+                        payment_type:
+                            $row.find("#payment_type").val() || "CASH",
+                    });
+                }
             }
         });
 
@@ -1020,6 +1047,69 @@ let TerimaUang = {
         document.querySelectorAll(".check-item").forEach((el) => {
             el.checked = checked;
         });
+    },
+
+    appendPaymentLine: (container, type = "CASH", amount = "") => {
+        const html = `
+            <div class="d-flex align-items-center gap-2 mb-2 payment-line">
+                <select class="form-control payment-line-type" style="max-width:160px">
+                    <option value="CASH" ${type === "CASH" ? "selected" : ""}>CASH</option>
+                    <option value="TRANSFER" ${type === "TRANSFER" ? "selected" : ""}>TRANSFER</option>
+                </select>
+                <input type="text" class="form-control payment-line-amount" style="max-width:200px" value="${amount}">
+                <button type="button" class="btn btn-sm btn-danger" onclick="TerimaUang.removePaymentLine(this)">
+                    <i class="bx bx-trash-alt"></i>
+                </button>
+            </div>`;
+        $(container).append(html);
+    },
+
+    addPaymentLine: (elm) => {
+        const container = $(elm).closest("tr").find(".payment-lines");
+        TerimaUang.appendPaymentLine(container);
+    },
+
+    removePaymentLine: (elm) => {
+        $(elm).closest(".payment-line").remove();
+    },
+
+    togglePaymentBreakdown: (elm) => {
+        const target = $(elm).attr("data-target");
+        if (!target) {
+            return;
+        }
+
+        const group = $("." + target);
+        group.toggleClass("d-none");
+
+        if (!group.hasClass("d-none")) {
+            const container = group.find(".payment-lines");
+            if (container.find(".payment-line").length === 0) {
+                let breakdown = [];
+                try {
+                    breakdown = JSON.parse(
+                        container.attr("data-breakdown") || "[]"
+                    );
+                } catch (error) {
+                    breakdown = [];
+                }
+
+                if (Array.isArray(breakdown) && breakdown.length > 0) {
+                    breakdown.forEach((pb) => {
+                        TerimaUang.appendPaymentLine(
+                            container,
+                            pb.payment_type || "CASH",
+                            pb.amount_paid || ""
+                        );
+                    });
+                } else {
+                    const row = $(elm).closest("tr");
+                    const type = row.find("#payment_type").val() || "CASH";
+                    const amount = row.find("#amount_paid").val() || "";
+                    TerimaUang.appendPaymentLine(container, type, amount);
+                }
+            }
+        }
     },
 
     cetakAll: (elm, e) => {

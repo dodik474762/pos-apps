@@ -189,6 +189,11 @@
         <option value="CASH">CASH</option>
         <option value="TRANSFER">TRANSFER</option>
     </select>
+    <button type="button" class="btn btn-link btn-sm p-0 mt-1"
+        onclick="TerimaUang.togglePaymentBreakdown(this)"
+        data-target="payment-breakdown-all-{{ $item->invoice_id }}">
+        <i class="ri-eye-line"></i> Detail
+    </button>
 </td>
 <td value="{{ $total_bayar }}">
     @if ($item->status_received == '' || $item->status_received == 'PENDING')
@@ -199,6 +204,16 @@
                                                         <td>
                                                             <input type="checkbox" data_id="{{ $item->invoice_id }}"
                                                                 class="check-item" value="{{ $item->invoice_id }}">
+                                                        </td>
+                                                    </tr>
+                                                    <tr class="d-none payment-breakdown-all-{{ $item->invoice_id }}">
+                                                        <td colspan="14">
+                                                            <div class="payment-lines" data-invoice="{{ $item->invoice_id }}"
+                                                                data-breakdown='@json($item->payment_breakdown)'></div>
+                                                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                                                onclick="TerimaUang.addPaymentLine(this)">
+                                                                <i class="bx bx-plus"></i> Tambah Pembayaran
+                                                            </button>
                                                         </td>
                                                     </tr>
                                                 @endforeach
@@ -269,11 +284,42 @@
                                                             <td>{{ $item->status }}</td>
                                                             <td>{{ number_format($item->total_amount, 0, ',', '.') }}
                                                             </td>
-<td>{{ $item->payment_type ?? '' }}</td>
+<td>
+    {{ $item->payment_type ?? '' }}
+    @if (!empty($item->payment_breakdown))
+        <button type="button" class="btn btn-link btn-sm p-0 ms-1"
+            onclick="TerimaUang.togglePaymentBreakdown(this)"
+            data-target="payment-breakdown-submit-{{ $item->invoice_id }}">
+            <i class="ri-eye-line"></i>
+        </button>
+    @endif
+</td>
 <td value="{{ $total_bayar }}">
     {{ number_format($total_bayar, 0, ',', '.') }}
 </td>
                                                         </tr>
+                                                        @if (!empty($item->payment_breakdown))
+                                                            @foreach ($item->payment_breakdown as $pb)
+                                                                <tr class="d-none payment-breakdown-submit-{{ $item->invoice_id }}">
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td>{{ $item->invoice_number }}</td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td>{{ $item->customer_code }} -
+                                                                        {{ $item->nama_customer }}</td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td>{{ $pb['payment_type'] ?? '-' }}</td>
+                                                                    <td class="text-end">
+                                                                        {{ number_format($pb['amount_paid'], 0, ',', '.') }}
+                                                                    </td>
+                                                                </tr>
+                                                            @endforeach
+                                                        @endif
                                                     @endif
                                                 @endforeach
                                             </tbody>
@@ -343,11 +389,42 @@
                                                             <td>{{ $item->status }}</td>
                                                             <td>{{ number_format($item->total_amount, 0, ',', '.') }}
                                                             </td>
-<td>{{ $item->payment_type ?? '' }}</td>
+<td>
+    {{ $item->payment_type ?? '' }}
+    @if (!empty($item->payment_breakdown))
+        <button type="button" class="btn btn-link btn-sm p-0 ms-1"
+            onclick="TerimaUang.togglePaymentBreakdown(this)"
+            data-target="payment-breakdown-posted-{{ $item->invoice_id }}">
+            <i class="ri-eye-line"></i>
+        </button>
+    @endif
+</td>
 <td value="{{ $total_bayar }}">
     {{ number_format($total_bayar, 0, ',', '.') }}
 </td>
                                                         </tr>
+                                                        @if (!empty($item->payment_breakdown))
+                                                            @foreach ($item->payment_breakdown as $pb)
+                                                                <tr class="d-none payment-breakdown-posted-{{ $item->invoice_id }}">
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td>{{ $item->invoice_number }}</td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td>{{ $item->customer_code }} -
+                                                                        {{ $item->nama_customer }}</td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td></td>
+                                                                    <td>{{ $pb['payment_type'] ?? '-' }}</td>
+                                                                    <td class="text-end">
+                                                                        {{ number_format($pb['amount_paid'], 0, ',', '.') }}
+                                                                    </td>
+                                                                </tr>
+                                                            @endforeach
+                                                        @endif
                                                     @endif
                                                 @endforeach
                                             </tbody>

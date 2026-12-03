@@ -977,6 +977,40 @@ class SalesPaymentController extends Controller
         }
 
         $plMerge = array_merge($packingLists, $packingListSales, $packingAdmin);
+
+        $uniqueInvoices = [];
+        foreach ($plMerge as $row) {
+            $invoiceKey = $row['invoice_id'];
+            if (!isset($uniqueInvoices[$invoiceKey])) {
+                $uniqueInvoices[$invoiceKey] = $row;
+            }
+        }
+        $plMerge = array_values($uniqueInvoices);
+
+        $paymentBreakdowns = DB::table('receive_payment_detail as rpd')
+            ->join('receive_payment_header as rph', function ($q) {
+                return $q->on('rph.id', 'rpd.receive_id')->whereNull('rph.deleted');
+            })
+            ->whereRaw('CAST(rph.visit_date as date) = ?', [$tanggal])
+            ->where('rpd.amount_paid', '>', 0)
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('rpd.company_id', $company_id))
+            ->when($salesman !== null && $salesman !== '' && $salesman != '0', fn($q) => $q->where('rph.salesman', $salesman))
+            ->groupBy('rpd.invoice_id', 'rpd.payment_type')
+            ->select('rpd.invoice_id', 'rpd.payment_type', DB::raw('SUM(rpd.amount_paid) as amount_paid'))
+            ->get()
+            ->groupBy('invoice_id');
+
+        foreach ($plMerge as &$row) {
+            $breakdown = $paymentBreakdowns->get($row['invoice_id']);
+            $row['payment_breakdown'] = empty($breakdown) ? [] : $breakdown->map(function ($item) {
+                return [
+                    'payment_type' => $item->payment_type,
+                    'amount_paid' => $item->amount_paid,
+                ];
+            })->values()->all();
+        }
+        unset($row);
+
         // echo '<pre>';
         // print_r($plMerge);
         // die;
