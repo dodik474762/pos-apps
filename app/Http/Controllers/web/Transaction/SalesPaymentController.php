@@ -720,6 +720,7 @@ class SalesPaymentController extends Controller
     {
         $tanggal = date('Y-m-d', strtotime($params['date']));
         $pl_no = $params['packing_list'];
+        $salesman = $params['salesman'] ?? null;
         $company_id = session('id_company');
         $rpdSub = DB::table('receive_payment_detail as rpd')
             ->select('rpd.invoice_id', 'rpd.receive_id', DB::raw('SUM(rpd.amount_paid) as amount_paid'))
@@ -729,6 +730,7 @@ class SalesPaymentController extends Controller
             ->whereRaw('CAST(rph.visit_date as date) = ?', [$tanggal])
             ->where('rpd.amount_paid', '>', 0)
             ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('rpd.company_id', $company_id))
+            ->when($salesman !== null && $salesman !== '' && $salesman != '0', fn($q) => $q->where('rph.salesman', $salesman))
             ->groupBy('rpd.invoice_id', 'rpd.receive_id');
 
         if (substr($pl_no, 0, 2) == 'PL') {
