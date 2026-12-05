@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Master\CompanyModel;
 use App\Models\Master\Customer;
 use App\Models\Master\Karyawan;
+use App\Models\Master\Pasar;
 use App\Models\Master\Product;
 use App\Models\Master\Region;
 use App\Models\Master\Tax;
@@ -324,6 +325,11 @@ class SalesInvoiceController extends Controller
         $provinsi = Region::where('id', $data->customers->provinsi)->first();
         $provinsi_name = $provinsi->name ?? '-';
 
+        $pasar = !empty($data->customers->pasar)
+            ? Pasar::where('id', $data->customers->pasar)->whereNull('deleted')->first()
+            : null;
+        $pasar_name = $pasar->nama_pasar ?? null;
+
         $max_print_faktur = Customer::when(session('id_company') !== null && session('id_company') !== '', fn ($q) => $q->where('company_id', session('id_company')))->where('id', $data->customers->id)->first();
         if ($data->print_total >= $max_print_faktur->max_print_invoice) {
             return redirect()->back()->with('error', 'Faktur ' . $data->invoice_number . ' sudah dicetak ' . $data->print_total . ' kali');
@@ -422,7 +428,8 @@ class SalesInvoiceController extends Controller
             'ppn_val',
             'kecamatan_name',
             'kabupaten_name',
-            'provinsi_name'
+            'provinsi_name',
+            'pasar_name'
         ))->setPaper($customPaper, 'portrait');
 
         return $pdf->stream('SI-' . $data->invoice_number . '.pdf');
