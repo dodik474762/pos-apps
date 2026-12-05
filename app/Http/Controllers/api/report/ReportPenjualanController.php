@@ -224,6 +224,21 @@ class ReportPenjualanController extends Controller
             , 0) as prorate_discount
         ";
 
+        // Nomor DO & packing list per sales order (gabungan bila lebih dari satu)
+        $packingList = DB::table('delivery_order_header as doh')
+            ->join('packing_list_do as pld', 'pld.delivery_order_id', 'doh.id')
+            ->join('packing_list as pl', function ($j) {
+                return $j->on('pl.id', 'pld.packing_list_id')->whereNull('pl.deleted');
+            })
+            ->whereNull('doh.deleted')
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('doh.company_id', $company_id))
+            ->groupBy('doh.so_id')
+            ->select([
+                'doh.so_id',
+                DB::raw('GROUP_CONCAT(DISTINCT doh.do_number) as do_number'),
+                DB::raw('GROUP_CONCAT(DISTINCT pl.packing_list_no) as pl_number'),
+            ]);
+
         $datadb = SalesOrderHeader::from('sales_order_headers as m')
             ->select([
                 'm.id',
@@ -257,6 +272,8 @@ class ReportPenjualanController extends Controller
                 DB::raw('MONTH(sih.invoice_date) as month'),
                 DB::raw('YEAR(sih.invoice_date) as year'),
                 'sih.invoice_number',
+                'pldagg.do_number',
+                'pldagg.pl_number',
                 DB::raw($qtySoldSql),
                 DB::raw($qtyPcsSql),
                 DB::raw($qtyKartonSql),
@@ -295,6 +312,9 @@ class ReportPenjualanController extends Controller
             ->join('sales_invoice_header as sih', function ($q) use ($company_id) {
                 return $q->on('sih.id', 'g.invoice_id')->whereNull('sih.deleted')
                     ->when($company_id !== null && $company_id !== '', fn($qq) => $qq->where('sih.company_id', $company_id));
+            })
+            ->leftJoinSub($packingList, 'pldagg', function ($j) {
+                $j->on('pldagg.so_id', 'm.id');
             })
             // pengganti subquery qty_sold
             ->leftJoinSub($uomUsed, 'uomu', function ($j) {

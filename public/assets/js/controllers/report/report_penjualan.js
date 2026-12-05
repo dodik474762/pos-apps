@@ -651,6 +651,20 @@ let ReportPenjualan = {
                     0,
                     invoiceNumber,
                     {
+                        data: "pl_number",
+                        title: "NOMOR PL",
+                        render: function (data) {
+                            return data ?? "";
+                        },
+                    },
+                    {
+                        data: "do_number",
+                        title: "NOMOR DO",
+                        render: function (data) {
+                            return data ?? "";
+                        },
+                    },
+                    {
                         data: "invoice_date",
                         title: "TANGGAL INVOICE",
                         render: function (data) {
