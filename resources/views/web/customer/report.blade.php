@@ -104,6 +104,11 @@
                                                     <th>Jumat</th>
                                                     <th>Sabtu</th>
                                                     <th>Minggu</th>
+                                                    <th>Payment Term</th>
+                                                    <th>Credit Limit</th>
+                                                    <th>Min Faktur</th>
+                                                    <th>Max Faktur</th>
+                                                    <th>Max Retur</th>
                                                 </tr>
                                             </thead>
                                             <tbody class="list">

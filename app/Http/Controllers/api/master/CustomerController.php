@@ -41,8 +41,12 @@ class CustomerController extends Controller
                 'rp.name as provinsi_name',
                 'p.nama_pasar as pasar_name',
                 'u.name as created_by_name',
+                'top.code as payment_term_code',
             ])
             ->join('customer_category as cc', 'cc.id', 'm.customer_category')
+            ->leftJoin('term_of_payment as top', function ($q) {
+                $q->on('top.id', '=', 'm.payment_terms')->whereNull('top.deleted');
+            })
             ->leftJoin('region as r', 'r.id', '=', 'm.kota')
             ->leftJoin('region as k', 'k.id', '=', 'm.kecamatan')
             ->leftJoin('region as kl', 'kl.id', '=', 'm.kelurahan')
@@ -124,9 +128,13 @@ class CustomerController extends Controller
                 'sph.salesman',
                 'sls.name as salesman_name',
                 'kry.nama_lengkap',
-                'p.nama_pasar as pasar_name'
+                'p.nama_pasar as pasar_name',
+                'top.code as payment_term_code',
             ])
             ->join('customer_category as cc', 'cc.id', 'm.customer_category')
+            ->leftJoin('term_of_payment as top', function ($q) {
+                $q->on('top.id', '=', 'm.payment_terms')->whereNull('top.deleted');
+            })
             ->leftJoin('region as r', 'r.id', '=', 'm.kota')
             ->leftJoin('region as k', 'k.id', '=', 'm.kecamatan')
             ->leftJoin('region as kl', 'kl.id', '=', 'm.kelurahan')

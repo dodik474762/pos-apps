@@ -128,6 +128,11 @@
                                                     <th>Nama Kota</th>
                                                     <th>Id Provinsi</th>
                                                     <th>Nama Provinsi</th>
+                                                    <th>Payment Term</th>
+                                                    <th>Credit Limit</th>
+                                                    <th>Min Faktur</th>
+                                                    <th>Max Faktur</th>
+                                                    <th>Max Retur</th>
                                                     <th>Tanggal Dibuat</th>
                                                     <th>Dibuat Oleh</th>
                                                     <th>Action</th>

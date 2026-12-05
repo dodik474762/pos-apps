@@ -521,6 +521,36 @@ let Customer = {
                     data: "provinsi_name",
                 },
                 {
+                    data: "payment_term_code",
+                    render: function (data, type, row) {
+                        return data ?? "";
+                    },
+                },
+                {
+                    data: "credit_limit",
+                    render: function (data, type, row) {
+                        return data ?? 0;
+                    },
+                },
+                {
+                    data: "min_invoice",
+                    render: function (data, type, row) {
+                        return data ?? 0;
+                    },
+                },
+                {
+                    data: "max_print_invoice",
+                    render: function (data, type, row) {
+                        return data ?? 0;
+                    },
+                },
+                {
+                    data: "max_retur",
+                    render: function (data, type, row) {
+                        return data ?? 0;
+                    },
+                },
+                {
                     data: "created_at",
                 },
                 {
@@ -1238,6 +1268,36 @@ let Customer = {
                     render: function (data, type, row) {
                         return data == 1 ? "Ya" : "-";
                     }
+                },
+                {
+                    data: "payment_term_code",
+                    render: function (data, type, row) {
+                        return data ?? "";
+                    },
+                },
+                {
+                    data: "credit_limit",
+                    render: function (data, type, row) {
+                        return data ?? 0;
+                    },
+                },
+                {
+                    data: "min_invoice",
+                    render: function (data, type, row) {
+                        return data ?? 0;
+                    },
+                },
+                {
+                    data: "max_print_invoice",
+                    render: function (data, type, row) {
+                        return data ?? 0;
+                    },
+                },
+                {
+                    data: "max_retur",
+                    render: function (data, type, row) {
+                        return data ?? 0;
+                    },
                 }
             ],
         });
