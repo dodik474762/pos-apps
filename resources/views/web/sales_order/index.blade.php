@@ -172,6 +172,7 @@
                                                     <th>Currency</th>
 <th>Dibuat Oleh</th>
 <th>Salesman</th>
+<th>Note</th>
 <th>Status</th>
                                                     <th>Action</th>
                                                 </tr>

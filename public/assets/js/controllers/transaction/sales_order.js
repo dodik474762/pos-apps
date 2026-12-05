@@ -264,6 +264,13 @@ let SalesOrder = {
                     },
                 },
                 {
+                    data: "note",
+                    title: "Note",
+                    render: function (data, type, row) {
+                        return data ?? "";
+                    },
+                },
+                {
                     data: "status",
                 },
                 {
