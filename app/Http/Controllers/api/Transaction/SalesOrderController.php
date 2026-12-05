@@ -543,14 +543,18 @@ class SalesOrderController extends Controller
                     return $item;
                 });
 
-            $productIds     = $items->pluck('product_id')->toArray();
+            // Item yang di-remove tidak ikut dihitung dalam promo
+            $promoItems     = $items->reject(function ($item) {
+                return !empty($item['remove']) && $item['remove'] == 1;
+            })->values();
+            $productIds     = $promoItems->pluck('product_id')->toArray();
             $promoAll       = $this->getPromoItemAll($productIds);
             $calculatePromo = $is_motoris || $is_channel_price ? [
                 'discount_header' => [],
                 'discount_item'   => 0,
-                'grand_total'     => $items->sum('total_price'),
+                'grand_total'     => $promoItems->sum('total_price'),
                 'result_items' => []
-            ] : $this->calculatePromoV2($items, $promoAll, $productIds, $customersId);
+            ] : $this->calculatePromoV2($promoItems, $promoAll, $productIds, $customersId);
 
             // =============================
             // HEADER
