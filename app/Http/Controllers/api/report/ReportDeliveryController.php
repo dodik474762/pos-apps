@@ -76,8 +76,8 @@ class ReportDeliveryController extends Controller
             ->whereNull('pl.deleted')
             ->where('pl.type_transaction', 'PL')
             ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('pl.company_id', $company_id))
-            ->whereDate('pl.packing_date', '>=', $start_date)
-            ->whereDate('pl.packing_date', '<=', $end_date)
+            ->whereDate('sih.invoice_date', '>=', $start_date)
+            ->whereDate('sih.invoice_date', '<=', $end_date)
             ->when($principal !== '', fn($q) => $q->where('p.vendor', $principal));
 
         // Total (tanpa search)
