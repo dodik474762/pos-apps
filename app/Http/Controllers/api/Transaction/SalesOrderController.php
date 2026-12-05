@@ -1568,6 +1568,7 @@ class SalesOrderController extends Controller
             $header->owner_path      = $dbpathlampOwner   == '' ? null : $dbpathlampOwner   . $fileOwnerName;
             $header->latitude        = $data['latitude'];
             $header->longitude       = $data['longitude'];
+            $header->note       = isset($data['note']) ? $data['note'] : null;
             $header->warehouse       = $warehouseId;
             $header->check_in_time   = $check_in_time;
             $header->check_out_time  = $check_out_time;
