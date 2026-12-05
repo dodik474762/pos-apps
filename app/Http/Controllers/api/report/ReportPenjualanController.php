@@ -100,7 +100,7 @@ class ReportPenjualanController extends Controller
             })
             ->whereNull('sid.deleted')
             ->whereNull('sid.flag_cancel')
-            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('sid.company_id', $company_id))
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('sod.company_id', $company_id))
             ->groupBy('sid.invoice_id', 'sod.sales_order_id', 'sod.product_id', 'sod.unit')
             ->select([
                 'sid.invoice_id',
@@ -309,9 +309,8 @@ class ReportPenjualanController extends Controller
                 $j->on('g.sales_order_id', 'm.id');
             })
             ->join('product as p', 'p.id', 'g.product_id')
-            ->join('sales_invoice_header as sih', function ($q) use ($company_id) {
-                return $q->on('sih.id', 'g.invoice_id')->whereNull('sih.deleted')
-                    ->when($company_id !== null && $company_id !== '', fn($qq) => $qq->where('sih.company_id', $company_id));
+            ->join('sales_invoice_header as sih', function ($q) {
+                return $q->on('sih.id', 'g.invoice_id')->whereNull('sih.deleted');
             })
             ->leftJoinSub($packingList, 'pldagg', function ($j) {
                 $j->on('pldagg.so_id', 'm.id');

@@ -2121,11 +2121,96 @@ class SalesOrderController extends Controller
             // print_r($data['products']);
             // die;
 
+            $data['kategori_prices'] = $this->getProductPriceByCategory($data['product_id'], $datadb);
+
             return view('web.sales_order.modal.dataproductsatuan', $data);
         } catch (\Throwable $th) {
             //throw $th;
             echo $th->getMessage() . ' LINES ' . $th->getLine();
         }
+    }
+
+    /**
+     * Ambil harga produk untuk kategori (type) lain, selain harga default
+     * yang sudah tampil di modal pilih satuan.
+     */
+    public function getProductPriceByCategory($productId, $products)
+    {
+        $base = $products->first();
+        if (empty($base)) {
+            return collect();
+        }
+
+        $existingPriceIds = $products->pluck('price_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $rows = DB::table('product_uom_price as pup')
+            ->join('unit as uo', 'uo.id', '=', 'pup.unit')
+            ->leftJoin('product_uom as pu', function ($join) {
+                $join->on('pu.product', '=', 'pup.product')
+                    ->on('pu.unit_tujuan', '=', 'pup.unit');
+            })
+            ->where('pup.product', $productId)
+            ->whereNull('pup.deleted')
+            ->where(function ($query) {
+                $query->whereNull('pup.date_end')
+                    ->orWhere('pup.date_end', '>=', now());
+            })
+            ->where('pup.date_start', '<=', now())
+            ->whereNotNull('pup.price')
+            ->select([
+                'pup.id as price_id',
+                'pup.price as harga',
+                'pup.unit as unit_tujuan_id',
+                'pup.min_qty',
+                'pup.max_qty',
+                'pup.customer_name',
+                'pup.type',
+                'pup.channel',
+                'uo.name as unit_tujuan_name',
+                'pu.id as id_uom',
+            ])
+            ->orderBy('pup.id', 'desc')
+            ->get();
+
+        if (!empty($existingPriceIds)) {
+            $rows = $rows->reject(function ($row) use ($existingPriceIds) {
+                return in_array($row->price_id, $existingPriceIds);
+            });
+        }
+
+        $rows = $rows->filter(function ($row) {
+            return !empty($row->id_uom);
+        });
+
+        // Satu harga per satuan per kategori (ambil data terbaru)
+        $rows = $rows->unique(function ($row) {
+            $kategori = !empty($row->type) ? $row->type : (!empty($row->channel) ? $row->channel : 'LAINNYA');
+            return $row->unit_tujuan_id . '|' . $kategori;
+        });
+
+        return $rows->map(function ($row) use ($base) {
+            return [
+                'id' => $base->id,
+                'name' => $base->name,
+                'code' => $base->code,
+                'unit_tujuan_id' => $row->unit_tujuan_id,
+                'unit_tujuan_name' => $row->unit_tujuan_name,
+                'id_uom' => $row->id_uom,
+                'harga' => $row->harga,
+                'price_id' => $row->price_id,
+                'min_qty' => $row->min_qty,
+                'max_qty' => $row->max_qty,
+                'customer_name' => $row->customer_name,
+                'kategori' => !empty($row->type) ? $row->type : (!empty($row->channel) ? $row->channel : 'LAINNYA'),
+                'tax_sale' => $base->tax_sale,
+                'tax_rate' => $base->tax_rate,
+                'type_tax' => $base->type_tax,
+            ];
+        })->values();
     }
 
     public function showDiscountProduct(Request $request)
