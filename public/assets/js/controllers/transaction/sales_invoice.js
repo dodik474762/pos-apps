@@ -404,6 +404,12 @@ let SalesInvoice = {
                     data: "status",
                 },
                 {
+                    data: "note",
+                    render: function (data, type, row) {
+                        return data ?? "";
+                    },
+                },
+                {
                     data: "id",
                     render: function (data, type, row) {
                         const akses_session = $('#akses_session').val();

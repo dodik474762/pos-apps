@@ -245,6 +245,7 @@ class SalesInvoiceController extends Controller
                 'cc.code as customer_code',
                 'so.so_number',
                 'so.so_date',
+                'so.note',
                 'w.name as warehouse_name',
                 'top.remarks as payment_terms',
                 'pl.packing_list_no',

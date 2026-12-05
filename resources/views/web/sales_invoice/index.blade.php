@@ -204,6 +204,7 @@
                                                     <th>Status Cetak</th>
                                                     <th>Re Print</th>
                                                     <th>Status Invoice</th>
+                                                    <th>Note</th>
                                                     <th>Action</th>
                                                 </tr>
                                             </thead>

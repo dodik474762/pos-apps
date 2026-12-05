@@ -76,6 +76,12 @@
     {{ $kecamatan_name ?? '-' }}, {{ $kabupaten_name ?? '-' }}
 </div>
 
+@if (!empty(data_get($so, 'note')))
+    <div style="font-size:8pt; margin-bottom:1mm;">
+        <strong>Catatan :</strong> {{ data_get($so, 'note') }}
+    </div>
+@endif
+
 {{-- TABEL BARANG --}}
 <table class="tabel-barang">
     <thead>
