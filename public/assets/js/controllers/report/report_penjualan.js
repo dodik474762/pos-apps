@@ -941,6 +941,20 @@ let ReportPenjualan = {
                     },
                 },
                 {
+                    data: "pl_number",
+                    title: "NOMOR PL",
+                    render: function (data, type, row) {
+                        return data ?? "";
+                    },
+                },
+                {
+                    data: "do_number",
+                    title: "NOMOR DO",
+                    render: function (data, type, row) {
+                        return data ?? "";
+                    },
+                },
+                {
                     data: "qty_sold",
                     title: "QTYSOLD",
                     render: function (data, type, row) {
