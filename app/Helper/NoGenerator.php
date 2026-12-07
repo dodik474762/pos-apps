@@ -100,7 +100,7 @@ function generateCodeProduct($company_id = null)
 {
     $no = 'PROD-' . strtoupper(date('m')) . date('y');
     $data = DB::table('product')
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('code', 'LIKE', '%' . $no . '%')->orderBy('code', 'desc')->get()->toArray();
 
     $seq = 1;
@@ -277,7 +277,7 @@ function generateNoAdjStock($company_id = null)
 {
     $no = 'ADJ' . strtoupper(date('m')) . date('y');
     $data = DB::table('product_adjustment_stock_header')
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('code', 'LIKE', '%' . $no . '%')->orderBy('code', 'desc')->get()->toArray();
 
     $seq = 1;
@@ -491,7 +491,7 @@ function generateNoJournal($prefix = 'JV', $company_id = null)
     $no = $prefix . strtoupper(date('m')) . date('y');
     $data = DB::table('journal_headers')
         ->where('journal_no', 'LIKE', '%' . $no . '%')
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->orderBy('journal_no', 'desc')
         ->get()
         ->toArray();
@@ -581,7 +581,7 @@ function generateGrNumber($company_id = null)
 {
     $no = 'GR' . strtoupper(date('m')) . date('y');
     $data = DB::table('goods_receipt_header')
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('gr_number', 'LIKE', '%' . $no . '%')->orderBy('gr_number', 'desc')->get()->toArray();
 
     $seq = 1;
@@ -1095,7 +1095,7 @@ function postingGL($reference = '', $account_id = 0, $account_name = '', $dc = '
 
     $exist = GeneralLedger::where('reference', $reference)->where('account_id', $account_id)
         ->where('dc', $dc)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->first();
 
     $userId = 0;
@@ -1123,7 +1123,7 @@ function cancelGL($reference = '', $account_id = 0, $account_name = '', $dc = ''
 
     GeneralLedger::where('reference', $reference)->where('account_id', $account_id)
         ->where('dc', $dc)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->delete();
 }
 
@@ -1134,7 +1134,7 @@ function cancelAllGL($reference = '', $company_id = null)
     }
 
     GeneralLedger::where('reference', $reference)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->delete();
 }
 
@@ -1145,7 +1145,7 @@ function updateAllGL($reference = '', $to_reference = '', $company_id = null)
     }
 
     GeneralLedger::where('reference', $to_reference)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->update(['reference' => $reference]);
 }
 
@@ -1159,7 +1159,7 @@ function getGeneralLedger($reference = '', $company_id = null)
         ->join('coa as c', 'c.id', '=', 'gl.account_id')
         ->select('gl.*', 'c.account_code', 'c.account_name as account_name_coa')
         ->where('gl.reference', 'like', "%{$reference}%")
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('gl.company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('gl.company_id', $company_id))
         ->orderBy('gl.posting_date')
         ->orderBy('gl.id')
         ->get();
@@ -1197,7 +1197,7 @@ function hitungKonversiKeSatuanTerkecil($product_uom, $unit, &$cache = [])
 
 function konversiSatuan($productId, $unitDari, $unitKe, $qty = 1, $company_id = null)
 {
-    $product_uom = ProductUom::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+    $product_uom = ProductUom::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->whereNull('deleted')
         ->where('product', $productId)
         ->orderBy('level')
@@ -1259,7 +1259,7 @@ function pecahDariSatuanTerkecil($product_uom, $totalTerkecil)
 
 function normalisasiQtyUom($productId, array $inputs, $company_id = null)
 {
-    $product_uom = ProductUom::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+    $product_uom = ProductUom::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->whereNull('deleted')
         ->where('product', $productId)
         ->orderBy('level')
@@ -1290,7 +1290,7 @@ function getSmallestUnit($productId, $fromUnitId, $qty = 1, $company_id = null)
     while (true) {
         // Ambil konversi dari unit saat ini
         $conversion = DB::table('product_uom')
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
             ->where('product', $productId)
             ->where('unit_tujuan', $currentUnit)
             ->whereNull('deleted')
@@ -1331,7 +1331,7 @@ function getHargaSemuaUnit($productId, $hargaUnit, $unitId, $company_id = null)
     // Cari konversi dari unit ini ke unit lebih kecil
     // unit_tujuan = unitId ini, unit_dasar = unit lebih kecil
     $conversion = DB::table('product_uom')
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('product', $productId)
         ->where('unit_tujuan', $unitId)
         ->whereNull('deleted')
@@ -1360,7 +1360,7 @@ function getSmallestUnitV2($productId, $fromUnitId, $qty = 1, $company_id = null
 {
     // Ambil konversi dari unit saat ini
     $conversion = DB::table('product_uom')
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('product', $productId)
         ->where('unit_tujuan', $fromUnitId)
         ->whereNull('deleted')
@@ -1375,7 +1375,7 @@ function getLargestUnit($productId, $fromUnitId, $qty = 1, $company_id = null)
 {
     // Ambil semua konversi unit untuk produk terkait
     $data_product_uom = DB::table('product_uom')
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('product', $productId)
         ->whereNull('deleted')
         ->orderBy('level')
@@ -1430,13 +1430,13 @@ function stockUpdate($reference_id = 0, $warehouse = 0, $product = 0, $baseUnit 
     }
     $warehouseId = $warehouse;
 
-    $product_uom_large = ProductUom::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+    $product_uom_large = ProductUom::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->whereNull('deleted')
         ->where('product', $product)
         ->where('state', 'large')
         ->first();
 
-    $product_uom_small = ProductUom::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+    $product_uom_small = ProductUom::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->whereNull('deleted')
         ->where('product', $product)
         ->where('state', 'small')
@@ -1448,21 +1448,21 @@ function stockUpdate($reference_id = 0, $warehouse = 0, $product = 0, $baseUnit 
         ->where('product', $product)
         ->where('unit', $baseUnit)
         ->where('warehouse', $warehouseId)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->first();
 
     $sell_price     = 0;
     $purchase_price = 0;
 
     if ($product_uom_large) {
-        $product_price = ProductUomPrice::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        $product_price = ProductUomPrice::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
             ->where('product', $product)
             ->where('unit', $product_uom_large->unit_tujuan)
             ->where('date_start', '<=', date('Y-m-d'))
             ->orderBy('id', 'desc')
             ->first();
 
-        $product_cost = ProductUomCost::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        $product_cost = ProductUomCost::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
             ->where('product', $product)
             ->where('unit_id', $product_uom_large->unit_tujuan)
             ->where('date_start', '<=', date('Y-m-d'))
@@ -1599,7 +1599,7 @@ function stockRollback($reference_id = 0, $warehouse = 0, $product = 0, $baseUni
         ->where('product', $product)
         ->where('unit', $baseUnit)
         ->where('warehouse', $warehouseId)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->first();
 
     if ($stock) {
@@ -1638,7 +1638,7 @@ function canInvoiceProcessCL($customer, $total = 0, $exclude_id = 0, $company_id
     if ($company_id === null) {
         $company_id = session('id_company');
     }
-    $datadb = Customer::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+    $datadb = Customer::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('id', $customer)
         ->first();
 
@@ -1661,7 +1661,7 @@ function canInvoiceProcessCL($customer, $total = 0, $exclude_id = 0, $company_id
     $totalOutstanding = DB::table('sales_invoice_header')
         ->whereNull('deleted')
         ->where('customer_id', $customer)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->whereRaw('(total_amount - amount_paid) > 0');
 
     if ($exclude_id) {
@@ -1690,7 +1690,7 @@ function checkCustomerCreditLimit($customer = 0, $exclude_id = '', $company_id =
     if ($company_id === null) {
         $company_id = session('id_company');
     }
-    $datadb = Customer::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+    $datadb = Customer::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('id', $customer)
         ->first();
 
@@ -1727,7 +1727,7 @@ function checkCustomerCreditLimit($customer = 0, $exclude_id = '', $company_id =
             ->whereRaw('(total_amount - amount_paid) > 0')
             ->whereNull('deleted')
             ->where('customer_id', $customer)
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id));
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id));
         if ($exclude_id != '') {
             $countInvoiceOutstanding->where('id', '!=', $exclude_id);
         }
@@ -1788,11 +1788,11 @@ function createAutoReturn($invoiceId, $items, $returnType = 'REFUND', $userId, $
 {
     $company_id = Users::where('id', $userId)->value('company_id');
 
-    $penjualanAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'penjualan barang')->with('account')->first();
-    $ppnKeluaranAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'ppn keluaran')->with('account')->first();
-    $discAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'diskon penjualan')->with('account')->first();
-    $depositAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'deposit pelanggan')->with('account')->first();
-    $piutangAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'piutang usaha')->with('account')->first();
+    $penjualanAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'penjualan barang')->with('account')->first();
+    $ppnKeluaranAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'ppn keluaran')->with('account')->first();
+    $discAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'diskon penjualan')->with('account')->first();
+    $depositAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'deposit pelanggan')->with('account')->first();
+    $piutangAcc = AccountMapping::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->where('module', 'SALES_RETURN')->where('account_type', 'piutang usaha')->with('account')->first();
 
     if ($postGl && (!$penjualanAcc || !$ppnKeluaranAcc || !$discAcc || !$depositAcc || !$piutangAcc)) {
         throw new \Exception('Konfigurasi akun untuk Sales Return belum lengkap.');
@@ -1824,7 +1824,7 @@ function createAutoReturn($invoiceId, $items, $returnType = 'REFUND', $userId, $
     $tax_total   = 0;
 
     foreach ($items as $item) {
-        $invDtl = SalesInvoiceDtl::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->find($item['invoice_detail_id']);
+        $invDtl = SalesInvoiceDtl::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->find($item['invoice_detail_id']);
         if (empty($invDtl)) continue;
 
         $qtyReturn  = (float)$item['qty_return'];
@@ -1860,10 +1860,10 @@ function createAutoReturn($invoiceId, $items, $returnType = 'REFUND', $userId, $
         $invDtl->save();
 
         // Update stock
-        $so_detail = SalesOrderDetail::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->find($invDtl->so_detail_id);
+        $so_detail = SalesOrderDetail::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->find($invDtl->so_detail_id);
         if ($so_detail) {
             $qtyBaseUnit = getSmallestUnit($invDtl->product_id, $so_detail->unit, $qtyReturn);
-            $productUomLevel1 = ProductUom::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->where('product', $invDtl->product_id)->where('level', '1')->first();
+            $productUomLevel1 = ProductUom::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->where('product', $invDtl->product_id)->where('level', '1')->first();
             if ($productUomLevel1) {
                 stockUpdate($hdrId, $item['warehouse_id'], $invDtl->product_id, $productUomLevel1->unit_tujuan, $qtyBaseUnit['qty_in_base_unit'], $item, 'add', 'sales_return');
             }
@@ -1884,7 +1884,7 @@ function createAutoReturn($invoiceId, $items, $returnType = 'REFUND', $userId, $
     // Posting GL. Untuk auto return koreksi admin, GL tidak diposting lagi karena
     // invoice koreksi sudah diposting ulang dengan nilai final.
     if ($postGl) {
-        $currency   = Currency::when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))->where('code', 'IDR')->first();
+        $currency   = Currency::when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))->where('code', 'IDR')->first();
         $currencyId = $currency->id;
 
         postingGL($reference, $penjualanAcc->account_id, $penjualanAcc->account->account_name, $penjualanAcc->cd, $totalAmount, $currencyId, '', $company_id);
@@ -1908,13 +1908,13 @@ function getMaxReturCustomer($customer = 0, $company_id = null)
         $company_id = session('id_company');
     }
     $datadb = DB::table('customer')->where('id', $customer)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->first();
     // ambil sales retur dalam satu bulan
 
     $total_refund = DB::table('sales_return')
         ->where('customer_id', $customer)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->whereMonth('created_at', date('m'))
         ->whereYear('created_at', date('Y'))
         ->whereNull('deleted')
@@ -1934,7 +1934,7 @@ function getMaxReturKaryawan($karyawan = 0, $company_id = null)
         $company_id = session('id_company');
     }
     $datadb = DB::table('karyawan')->where('id', $karyawan)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->first();
 
     $total_refund = DB::table('sales_return as sr')
@@ -1942,7 +1942,7 @@ function getMaxReturKaryawan($karyawan = 0, $company_id = null)
         ->join('delivery_order_header as doh', 'doh.id', 'sih.do_id')
         ->join('sales_order_headers as soh', 'soh.id', 'doh.so_id')
         ->where('soh.salesman', $karyawan)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('sr.company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('sr.company_id', $company_id))
         ->whereMonth('sr.created_at', date('m'))
         ->whereYear('sr.created_at', date('Y'))
         ->whereNull('sr.deleted')
@@ -2114,7 +2114,7 @@ function getMasterCostBase(string $itemCode, ?string $date = null, $company_id =
         ->join('product as p', 'p.id', '=', 'c.product')
         ->leftJoin('product_uom as pu', 'pu.id', '=', 'c.product_uom')
         ->where('p.code', $itemCode)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('c.company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('c.company_id', $company_id))
         ->where('c.is_active', '1')
         ->select('c.cost', 'pu.nilai_konversi_terkecil as conv');
 
@@ -2136,7 +2136,7 @@ function getOriginalDoCost(string $itemCode, $doId, $company_id = null): float
         $company_id = session('id_company');
     }
     return (float) (StockCard::where('item_code', $itemCode)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->where('reference_type', DeliveryOrderHeader::class)
         ->where('reference_id', $doId)
         ->where('qty_out', '>', 0)
@@ -2248,7 +2248,7 @@ function recalculateFrom(
         $previousCard = StockCard::where('item_code', $itemCode)
             ->where('trans_date', '<', $fromDate)
             ->where('wh_code', $wh_code)
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
             ->orderByDesc('trans_date')
             ->orderByDesc('id')
             ->first();
@@ -2282,7 +2282,7 @@ function recalculateFrom(
     StockCard::where('item_code', $itemCode)
         ->where('trans_date', '>=', $fromDate)
         ->where('wh_code', $wh_code)
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->when($toDate, fn($q) => $q->where('trans_date', '<=', $toDate))
         ->delete();
 
@@ -2463,7 +2463,7 @@ function monthlyReportWithRangeDate(string $dateStart, string $dateEnd, $materia
     }
     $itemCodes = StockCard::distinct()->where('type_stock', $type_stock)
         ->when($item_code, fn($q) => $q->where('item_code', $item_code))
-        ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+        ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->pluck('item_code');
 
     $report = [];
@@ -2472,14 +2472,14 @@ function monthlyReportWithRangeDate(string $dateStart, string $dateEnd, $materia
         // Opening = closing terakhir sebelum periode
         $prevCard = StockCard::where('item_code', $itemCode)
             ->where('trans_date', '<', $dateStart)
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
             ->orderByDesc('trans_date')->orderByDesc('id')
             ->first();
         $opening = $prevCard->closing_balance ?? 0;
 
         // Sum mutasi dalam periode
         $sum = StockCard::where('stock_cards.item_code', $itemCode)
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
             ->whereBetween('stock_cards.trans_date', [$dateStart, $dateEnd])
             ->selectRaw("
             SUM(stock_cards.qty_in) as total_in,
@@ -2495,7 +2495,7 @@ function monthlyReportWithRangeDate(string $dateStart, string $dateEnd, $materia
         // print_r($sum);die;
 
         $itemMst = DB::table('product')
-            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
             ->where('code', $itemCode)
             ->first();
 
@@ -2528,6 +2528,77 @@ function monthlyReportWithRangeDate(string $dateStart, string $dateEnd, $materia
     return $report;
 }
 
+// function mapPurchases(string $itemCode, string $fromDate, ?string $toDate, $wh_code = '1', $company_id = null)
+// {
+//     return GoodReceiptDtl::query()
+//         ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('goods_receipt_detail.company_id', $company_id))
+//         ->join('product as p', function ($q) {
+//             return $q->on('p.id', '=', 'goods_receipt_detail.product');
+//         })
+//         ->join('goods_receipt_header as gr', function ($q) {
+//             return $q->on('gr.id', '=', 'goods_receipt_detail.goods_receipt_header')
+//                 ->whereNull('gr.deleted');
+//         })
+//         ->join('product_uom as pu', function ($q) {
+//             return $q->on('pu.product', '=', 'goods_receipt_detail.product')
+//                 ->on('pu.unit_tujuan', '=', 'goods_receipt_detail.unit');
+//         })
+//         ->join('purchase_order_detail as pod', 'pod.id', '=', 'goods_receipt_detail.purchase_order_detail')
+//         ->where('p.code', $itemCode)
+//         ->whereNull('goods_receipt_detail.deleted')
+//         ->where(function ($q) use ($wh_code) {
+//             if ($wh_code == '1') {
+//                 return $q->whereNull('gr.warehouse')
+//                     ->orWhere('gr.warehouse', $wh_code);
+//             }
+
+//             return $q->where('gr.warehouse', $wh_code);
+//         })
+//         ->whereDate('gr.received_date', '>=', $fromDate)
+//         ->when($toDate, fn($q) => $q->whereDate('gr.received_date', '<=', $toDate))
+//         ->select([
+//             'gr.id',
+//             'gr.gr_number',
+//             'gr.created_at',
+//             DB::raw('SUM(goods_receipt_detail.qty_received * pu.nilai_konversi_terkecil) as qty'),
+//             'p.code as item_code',
+//             'gr.received_date as trans_date',
+//         ])
+//         ->groupBy('gr.id', 'gr.gr_number', 'p.code', 'gr.created_at', 'gr.received_date')
+//         ->orderBy('gr.received_date')
+//         ->get()
+//         ->map(fn($p) => [
+//             'trans_date' => $p->trans_date,
+//             'created_at' => $p->created_at,
+//             'qty_in' => $p->qty,
+//             'qty_out' => 0,
+//             'qty_adjust' => 0,
+//             'qty_transfer_out' => 0,
+//             'qty_transfer_in' => 0,
+//             'qty_return_in' => 0,
+//             'reference_type' => GoodReceipt::class,
+//             'reference_id' => $p->id,
+//             'note' => $p->gr_number,
+//         ]);
+// }
+
+
+/**
+ * Pengganti mapPurchases() di file helper.
+ *
+ * Perubahan dibanding versi lama:
+ *  1. join ke purchase_order_detail (pod) untuk mengambil harga asli PO.
+ *  2. kolom baru total_value -> dikirim sebagai 'purchase_value' ke costMovement().
+ *     Nilai = qty_received * harga PO, setelah diskon persen, dikurangi diskon nominal
+ *     yang DIPRORATA (qty_received / qty PO). Pajak (PPN) tidak dimasukkan.
+ *  3. product_uom di-join dengan whereNull('pu.deleted') supaya baris UOM yang sudah
+ *     dihapus tidak menggandakan SUM.
+ *  4. konversi satuan memakai COALESCE(NULLIF(nilai_konversi_terkecil,0),1), konsisten
+ *     dengan hitungKonversiKeSatuanTerkecil() (kosong/0 dianggap satuan dasar = 1).
+ *
+ * total_value adalah NILAI TOTAL (bukan harga satuan), sedangkan qty sudah dalam
+ * satuan terkecil, jadi unit_cost = purchase_value / qty otomatis per satuan terkecil.
+ */
 function mapPurchases(string $itemCode, string $fromDate, ?string $toDate, $wh_code = '1', $company_id = null)
 {
     return GoodReceiptDtl::query()
@@ -2541,7 +2612,11 @@ function mapPurchases(string $itemCode, string $fromDate, ?string $toDate, $wh_c
         })
         ->join('product_uom as pu', function ($q) {
             return $q->on('pu.product', '=', 'goods_receipt_detail.product')
-                ->on('pu.unit_tujuan', '=', 'goods_receipt_detail.unit');
+                ->on('pu.unit_tujuan', '=', 'goods_receipt_detail.unit')
+                ->whereNull('pu.deleted');
+        })
+        ->join('purchase_order_detail as pod', function ($q) {
+            return $q->on('pod.id', '=', 'goods_receipt_detail.purchase_order_detail');
         })
         ->where('p.code', $itemCode)
         ->whereNull('goods_receipt_detail.deleted')
@@ -2559,7 +2634,13 @@ function mapPurchases(string $itemCode, string $fromDate, ?string $toDate, $wh_c
             'gr.id',
             'gr.gr_number',
             'gr.created_at',
-            DB::raw('SUM(goods_receipt_detail.qty_received * pu.nilai_konversi_terkecil) as qty'),
+            // qty dalam satuan terkecil
+            DB::raw('SUM(goods_receipt_detail.qty_received * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1)) as qty'),
+            // nilai pembelian bersih (setelah diskon, diskon nominal diprorata), tanpa PPN
+            DB::raw('SUM(
+                goods_receipt_detail.qty_received * pod.purchase_price * (1 - IFNULL(pod.diskon_persen, 0) / 100)
+                - IFNULL(pod.diskon_nominal, 0) * goods_receipt_detail.qty_received / NULLIF(pod.qty, 0)
+            ) as total_value'),
             'p.code as item_code',
             'gr.received_date as trans_date',
         ])
@@ -2578,92 +2659,337 @@ function mapPurchases(string $itemCode, string $fromDate, ?string $toDate, $wh_c
             'reference_type' => GoodReceipt::class,
             'reference_id' => $p->id,
             'note' => $p->gr_number,
+            'purchase_value' => $p->total_value,
         ]);
 }
 
+
+/*
+ * TARUH DI: file helper yang sama dengan costMovement() / recalculateFrom()
+ * (file yang berisi stockUpdate, mapPurchases, mapSales, dst).
+ * Letakkan tepat di bawah fungsi propagateBalanceAfter(). Fungsi lama TIDAK dihapus,
+ * jadi bisa dibandingkan dulu dengan hasil moving average.
+ *
+ * Prasyarat: mapPurchases() sudah diganti (file mapPurchases.php) supaya 'purchase_value' terisi.
+ * StockCard::$fillable sudah memuat: opening_value, unit_cost, value_in, value_out,
+ * nominal_value, closing_value, avg_cost, cost_source.
+ */
+
+/**
+ * Total qty & nilai dari antrean lapisan FIFO.
+ * Dipisah jadi fungsi sendiri (bukan closure) supaya selalu membaca antrean terbaru.
+ */
+function fifoTotals(array $layers): array
+{
+    $qty = 0.0;
+    $value = 0.0;
+    foreach ($layers as $l) {
+        $qty   += $l['qty'];
+        $value += $l['qty'] * $l['cost'];
+    }
+
+    return [$qty, $value];
+}
+
+/**
+ * Hitung 1 movement dengan FIFO.
+ *
+ * $layers    = antrean lapisan [['qty' => , 'cost' => ], ...], terlama di indeks 0 (by reference)
+ * $doLayers  = lapisan yang diambil tiap DO, kunci reference_id DO (by reference),
+ *              dipakai supaya cancel DO mengembalikan barang ke cost asalnya
+ * $m         = qty_in, qty_out, qty_adjust, qty_transfer_out, qty_transfer_in, qty_return_in,
+ *              item_code, trans_date, reference_id, company_id,
+ *              is_purchase, purchase_value, is_do, is_cancel_do
+ */
+function costMovementFifo(array &$layers, array &$doLayers, array $m): array
+{
+    $company_id = $m['company_id'] ?? null;
+    $adj      = (float) ($m['qty_adjust'] ?? 0);
+    $qtyPlus  = (float) $m['qty_in'] + (float) $m['qty_transfer_in'] + (float) $m['qty_return_in'] + max($adj, 0);
+    $qtyMinus = (float) $m['qty_out'] + (float) $m['qty_transfer_out'] + abs(min($adj, 0));
+    $refId    = $m['reference_id'] ?? null;
+
+    [, $openingValue] = fifoTotals($layers);
+    $valueIn  = 0.0;
+    $valueOut = 0.0;
+    $unitCost = 0.0;
+    $source   = 'fifo';
+
+    // cost cadangan untuk barang masuk tanpa harga: lapisan terakhir, lalu cost master
+    $fallbackCost = function () use (&$layers, $m, $company_id) {
+        $last = $layers ? $layers[array_key_last($layers)]['cost'] : 0;
+        if ($last > 0) {
+            return [$last, 'fifo'];
+        }
+        $c = getMasterCostBase($m['item_code'], $m['trans_date'], $company_id);
+
+        return [$c, $c > 0 ? 'master' : 'zero'];
+    };
+
+    // ---- MASUK ----
+    if ($qtyPlus > 0) {
+        $pv = (float) ($m['purchase_value'] ?? 0);
+
+        if (! empty($m['is_purchase']) && $pv > 0) {
+            // GR: lapisan baru dengan harga beli asli
+            $valueIn  = round($pv, 4);
+            $unitCost = $valueIn / $qtyPlus;
+            $layers[] = ['qty' => $qtyPlus, 'cost' => $unitCost];
+            $source   = 'purchase';
+        } elseif (! empty($m['is_cancel_do']) && ! empty($doLayers[$refId])) {
+            // Cancel DO: kembalikan ke lapisan asal DO tersebut, di depan antrean
+            $need = $qtyPlus;
+            $back = [];
+            while ($need > 1e-9 && ! empty($doLayers[$refId])) {
+                $l = array_shift($doLayers[$refId]);
+                $t = min($need, $l['qty']);
+                $back[] = ['qty' => $t, 'cost' => $l['cost']];
+                if ($l['qty'] - $t > 1e-9) {
+                    array_unshift($doLayers[$refId], ['qty' => $l['qty'] - $t, 'cost' => $l['cost']]);
+                }
+                $need -= $t;
+            }
+            if (isset($doLayers[$refId]) && empty($doLayers[$refId])) {
+                unset($doLayers[$refId]);
+            }
+            if ($need > 1e-9) {
+                [$c] = $fallbackCost();
+                $back[] = ['qty' => $need, 'cost' => $c];
+            }
+            $layers   = array_merge($back, $layers);
+            $valueIn  = round(array_sum(array_map(fn($l) => $l['qty'] * $l['cost'], $back)), 4);
+            $unitCost = $valueIn / $qtyPlus;
+            $source   = 'original';
+        } else {
+            // retur penjualan, adjust +, transfer in, GR tanpa harga
+            [$unitCost, $source] = $fallbackCost();
+            $layers[] = ['qty' => $qtyPlus, 'cost' => $unitCost];
+            $valueIn  = round($qtyPlus * $unitCost, 4);
+        }
+    }
+
+    // ---- KELUAR ----
+    if ($qtyMinus > 0) {
+        $need  = $qtyMinus;
+        $taken = [];
+        while ($need > 1e-9 && $layers) {
+            $take = min($need, $layers[0]['qty']);
+            $taken[] = ['qty' => $take, 'cost' => $layers[0]['cost']];
+            $layers[0]['qty'] -= $take;
+            $need -= $take;
+            if ($layers[0]['qty'] <= 1e-9) {
+                array_shift($layers);
+            }
+        }
+        if ($need > 1e-9) {
+            // stok minus: bagian yang tidak tertutup lapisan memakai cost master
+            $c = getMasterCostBase($m['item_code'], $m['trans_date'], $company_id);
+            $taken[] = ['qty' => $need, 'cost' => $c];
+            $source  = 'master';
+        } else {
+            $source = 'fifo';
+        }
+        $valueOut = round(array_sum(array_map(fn($t) => $t['qty'] * $t['cost'], $taken)), 4);
+        $unitCost = $valueOut / $qtyMinus;
+
+        // simpan lapisan yang diambil DO supaya cancel DO bisa mengembalikannya
+        if ($refId !== null && ! empty($m['is_do'])) {
+            $doLayers[$refId] = array_merge($doLayers[$refId] ?? [], $taken);
+        }
+    }
+
+    [$qty, $value] = fifoTotals($layers);
+
+    return [
+        'opening_value' => round($openingValue, 4),
+        'unit_cost'     => round($unitCost, 4),
+        'value_in'      => $valueIn,
+        'value_out'     => $valueOut,
+        'nominal_value' => round($valueIn - $valueOut, 4),
+        'closing_value' => round($value, 4),
+        'avg_cost'      => $qty > 0 ? round($value / $qty, 4) : 0,
+        'cost_source'   => $source,
+    ];
+}
+
+
+// Ganti SELURUH recalculateFromFifo() di helper dengan fungsi di bawah ini.
+
+/**
+ * Hitung ulang kartu stok satu produk dengan FIFO, dengan rentang tanggal.
+ *
+ * Antrean FIFO selalu dibangun dari transaksi paling awal (di memori), karena lapisan
+ * tidak bisa direkonstruksi dari tengah. $fromDate / $toDate hanya mengatur kartu mana
+ * yang DIHAPUS dan DITULIS ULANG ke stock_cards:
+ *
+ *  - $fromDate        : kartu sebelum tanggal ini tidak disentuh (tetap seperti tersimpan).
+ *                       Null = tulis ulang semua.
+ *  - $toDate          : batas akhir penulisan. Hanya berlaku bila $propagate = false.
+ *  - $propagate = true  (default): semua kartu SETELAH $fromDate ditulis ulang, termasuk
+ *                       yang melewati $toDate. Ini yang benar untuk FIFO, karena perubahan
+ *                       di tengah menggeser cost semua transaksi sesudahnya.
+ *  - $propagate = false : berhenti di $toDate. Kartu setelahnya TIDAK diperbarui,
+ *                       jadi bisa tidak konsisten sampai direcalculate lagi.
+ *
+ * Kalau ada perubahan data di tanggal sebelum $fromDate (GR diinput mundur, dsb),
+ * pakai $fromDate yang lebih awal, karena kartu sebelum $fromDate dianggap sudah benar.
+ *
+ * Kartu bertipe 'opening_balance' (saldo awal manual) tidak dihapus dan dijadikan
+ * lapisan pertama dengan cost-nya sendiri (atau cost master bila kosong).
+ *
+ * Contoh:
+ *   recalculateFromFifo($code, '1', $company_id, null, '2026-10-01', '2026-10-31');
+ *   recalculateFromFifo('', '1', $company_id, $productId); // semua riwayat
+ */
+function recalculateFromFifo(
+    string $itemCode,
+    string $wh_code = '1',
+    $company_id = null,
+    ?string $productId = null,
+    ?string $fromDate = null,
+    ?string $toDate = null,
+    bool $propagate = true
+): void {
+    if ($company_id === null || $company_id === '') {
+        throw new \Exception('company_id tidak boleh null.');
+    }
+
+    if ($productId !== null) {
+        $itemCode = (string) DB::table('product')->where('id', $productId)->value('code');
+    }
+    if ($itemCode === '') {
+        throw new \Exception('Kode produk tidak ditemukan.');
+    }
+
+    $fromDate = $fromDate ? substr($fromDate, 0, 10) : null;
+    $toDate   = $toDate ? substr($toDate, 0, 10) : null;
+    $stopAt   = (! $propagate && $toDate) ? $toDate : null; // berhenti memutar ulang di sini
+
+    DB::transaction(function () use ($itemCode, $wh_code, $company_id, $fromDate, $stopAt) {
+        $layers   = [];
+        $doLayers = [];
+
+        // 1. Saldo awal manual -> lapisan pertama
+        $openingCards = StockCard::where('item_code', $itemCode)
+            ->where('wh_code', $wh_code)
+            ->where('company_id', $company_id)
+            ->where('reference_type', 'opening_balance')
+            ->orderBy('id')
+            ->get();
+        foreach ($openingCards as $oc) {
+            $qty = (float) $oc->closing_balance;
+            if ($qty <= 0) {
+                continue;
+            }
+            $cost = (float) $oc->avg_cost > 0
+                ? (float) $oc->avg_cost
+                : getMasterCostBase($itemCode, $oc->trans_date, $company_id);
+            $layers[] = ['qty' => $qty, 'cost' => $cost];
+        }
+
+        // 2. Hapus kartu yang akan ditulis ulang (kecuali saldo awal)
+        $del = StockCard::where('item_code', $itemCode)
+            ->where('wh_code', $wh_code)
+            ->where('company_id', $company_id)
+            ->where('reference_type', '!=', 'opening_balance');
+        if ($fromDate) {
+            $del->whereDate('trans_date', '>=', $fromDate);
+        }
+        if ($stopAt) {
+            $del->whereDate('trans_date', '<=', $stopAt);
+        }
+        $del->delete();
+
+        // 3. Ambil transaksi sumber: SELALU dari awal supaya antrean FIFO benar
+        $all = '1970-01-01';
+        $transactions = collect()
+            ->merge(mapPurchases($itemCode, $all, $stopAt, $wh_code, $company_id))
+            ->merge(mapSales($itemCode, $all, $stopAt, $wh_code, $company_id))
+            ->merge(mapAdjustments($itemCode, $all, $stopAt, $wh_code, $company_id))
+            ->merge(mapReturnsIn($itemCode, $all, $stopAt, $wh_code, $company_id))
+            ->merge(mapRejectReturns($itemCode, $all, $stopAt, $wh_code, $company_id))
+            ->merge(mapCancelDo($itemCode, $all, $stopAt, $wh_code, $company_id))
+            ->sortBy([
+                ['trans_date', 'asc'],
+                ['created_at', 'asc'],
+            ])
+            ->values();
+
+        // 4. Replay. Semua transaksi dihitung (untuk memajukan antrean),
+        //    tapi hanya yang tanggalnya >= $fromDate yang ditulis.
+        foreach ($transactions as $trx) {
+            $isPurchase = $trx['reference_type'] === GoodReceipt::class;
+            $isDo       = $trx['reference_type'] === DeliveryOrderHeader::class && (float) $trx['qty_out'] > 0;
+            $isCancelDo = $trx['reference_type'] === DeliveryOrderHeader::class && (float) $trx['qty_in'] > 0;
+
+            [$openingQty] = fifoTotals($layers);
+
+            $cost = costMovementFifo($layers, $doLayers, array_merge($trx, [
+                'item_code'    => $itemCode,
+                'company_id'   => $company_id,
+                'is_purchase'  => $isPurchase,
+                'is_do'        => $isDo,
+                'is_cancel_do' => $isCancelDo,
+            ]));
+
+            [$closingQty] = fifoTotals($layers);
+
+            if ($fromDate && substr((string) $trx['trans_date'], 0, 10) < $fromDate) {
+                continue; // sebelum rentang: kartu lama dibiarkan
+            }
+
+            StockCard::create(array_merge([
+                'item_code'        => $itemCode,
+                'opening_balance'  => $openingQty,
+                'qty_in'           => $trx['qty_in'],
+                'qty_out'          => $trx['qty_out'],
+                'qty_adjust'       => $trx['qty_adjust'],
+                'qty_transfer_out' => $trx['qty_transfer_out'],
+                'qty_transfer_in'  => $trx['qty_transfer_in'],
+                'qty_return_in'    => $trx['qty_return_in'],
+                'trans_date'       => $trx['trans_date'],
+                'closing_balance'  => $closingQty,
+                'reference_type'   => $trx['reference_type'],
+                'reference_id'     => $trx['reference_id'],
+                'note'             => $trx['note'],
+                'wh_code'          => $wh_code,
+                'type_stock'       => 'rm',
+                'company_id'       => $company_id,
+            ], $cost));
+        }
+    });
+}
+
+
+/**
+ * Pengganti mapSales() dan mapCancelDo() di file helper.
+ *
+ * Perubahan: join ke product_stock (ps) DIHAPUS. Join itu hanya lewat kolom product,
+ * jadi kalau satu produk punya lebih dari satu baris product_stock (beda unit/gudang),
+ * baris mutasi terduplikasi dan SUM(qty_out) / SUM(qty_in) berlipat ganda.
+ * Kolom opening_stock dan current_stock tidak dipakai oleh hasil map(), jadi aman dibuang.
+ * Selain itu move_type dipindah ke WHERE biasa agar lebih jelas.
+ */
 function mapSales(string $itemCode, string $fromDate, ?string $toDate, $wh_code = '1', $company_id = null)
 {
-    // return DeliveryOrderDtl::query()
-    //     ->join('product as p', function ($q) {
-    //         return $q->on('p.id', '=', 'delivery_order_detail.product_id');
-    //     })
-    //     ->join('delivery_order_header as doh', function ($q) {
-    //         return $q->on('doh.id', '=', 'delivery_order_detail.do_id')
-    //             ->whereNull('doh.deleted');
-    //     })
-    //     ->join('product_uom as pu', function ($q) {
-    //         return $q->on('pu.product', '=', 'delivery_order_detail.product_id')
-    //             ->on('pu.unit_tujuan', '=', 'delivery_order_detail.uom');
-    //     })
-    //     ->join('sales_order_details as sod', function ($q) {
-    //         return $q->on('sod.id', '=', 'delivery_order_detail.so_detail_id')
-    //             ->whereNull('sod.deleted');
-    //     })
-    //     ->join('sales_order_headers as soh', function ($q) {
-    //         return $q->on('soh.id', '=', 'sod.sales_order_id')
-    //             ->whereNull('soh.deleted');
-    //     })
-    //     ->where('p.code', $itemCode)
-    //     ->whereNull('delivery_order_detail.deleted')
-    //     ->where(function ($q) use ($wh_code) {
-    //         if ($wh_code == '1') {
-    //             return $q->whereNull('doh.warehouse_id')
-    //                 ->orWhere('doh.warehouse_id', $wh_code);
-    //         }
-
-    //         return $q->where('doh.warehouse_id', $wh_code);
-    //     })
-    //     ->whereDate('doh.do_date', '>=', $fromDate)
-    //     ->where('doh.status', '!=', 'CANCELED')
-    //     ->whereNull('doh.deleted')
-    //     ->when($toDate, fn($q) => $q->whereDate('doh.do_date', '<=', $toDate))
-    //     ->select([
-    //         'doh.id',
-    //         'doh.do_number',
-    //         'doh.created_at',
-    //         DB::raw('SUM(delivery_order_detail.qty * pu.nilai_konversi_terkecil) as qty'),
-    //         'p.code as item_code',
-    //         'doh.do_date as trans_date',
-    //     ])
-    //     ->groupBy('doh.id', 'doh.do_number', 'p.code', 'doh.created_at', 'doh.do_date')
-    //     ->orderBy('doh.do_date')
-    //     ->get()
-    //     ->map(fn($p) => [
-    //         'trans_date' => $p->trans_date,
-    //         'created_at' => $p->created_at,
-    //         'qty_in' => 0,
-    //         'qty_out' => $p->qty,
-    //         'qty_adjust' => 0,
-    //         'qty_transfer_out' => 0,
-    //         'qty_transfer_in' => 0,
-    //         'qty_return_in' => 0,
-    //         'reference_type' => DeliveryOrderHeader::class,
-    //         'reference_id' => $p->id,
-    //         'note' => $p->do_number,
-    //     ]);
-
     return DB::table('product_stock_move as psm')
         ->join('product as p', 'p.id', '=', 'psm.product')
-        ->join('product_stock as ps', 'ps.product', '=', 'p.id')
         ->join('delivery_order_header as doh', 'doh.id', '=', 'psm.reference_id')
         ->where('p.code', $itemCode)
+        ->where('psm.move_type', 'delivery_order')
         ->whereDate('psm.created_at', '>=', $fromDate)
         ->when($toDate, fn($q) => $q->whereDate('psm.created_at', '<=', $toDate))
         ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('psm.company_id', $company_id))
         ->select([
             'psm.reference_id',
-            'p.name as product_name',
             'p.code as item_code',
             'psm.product',
             'psm.created_at',
             'doh.do_number',
-            'ps.qty as opening_stock',
             DB::raw('SUM(psm.qty_in) as qty_in'),
             DB::raw('SUM(psm.qty_out) as qty_out'),
-            DB::raw('SUM(psm.qty_in - psm.qty_out) as current_stock'),
         ])
-        ->where('psm.move_type', 'delivery_order')
-        ->groupBy('psm.product', 'doh.do_number', 'psm.reference_id', 'p.code', 'p.name', 'ps.qty', 'psm.created_at')
+        ->groupBy('psm.product', 'doh.do_number', 'psm.reference_id', 'p.code', 'psm.created_at')
         ->orderBy('psm.created_at')
         ->get()
         ->map(fn($p) => [
@@ -2681,30 +3007,168 @@ function mapSales(string $itemCode, string $fromDate, ?string $toDate, $wh_code 
         ]);
 }
 
+// function mapSales(string $itemCode, string $fromDate, ?string $toDate, $wh_code = '1', $company_id = null)
+// {
+//     // return DeliveryOrderDtl::query()
+//     //     ->join('product as p', function ($q) {
+//     //         return $q->on('p.id', '=', 'delivery_order_detail.product_id');
+//     //     })
+//     //     ->join('delivery_order_header as doh', function ($q) {
+//     //         return $q->on('doh.id', '=', 'delivery_order_detail.do_id')
+//     //             ->whereNull('doh.deleted');
+//     //     })
+//     //     ->join('product_uom as pu', function ($q) {
+//     //         return $q->on('pu.product', '=', 'delivery_order_detail.product_id')
+//     //             ->on('pu.unit_tujuan', '=', 'delivery_order_detail.uom');
+//     //     })
+//     //     ->join('sales_order_details as sod', function ($q) {
+//     //         return $q->on('sod.id', '=', 'delivery_order_detail.so_detail_id')
+//     //             ->whereNull('sod.deleted');
+//     //     })
+//     //     ->join('sales_order_headers as soh', function ($q) {
+//     //         return $q->on('soh.id', '=', 'sod.sales_order_id')
+//     //             ->whereNull('soh.deleted');
+//     //     })
+//     //     ->where('p.code', $itemCode)
+//     //     ->whereNull('delivery_order_detail.deleted')
+//     //     ->where(function ($q) use ($wh_code) {
+//     //         if ($wh_code == '1') {
+//     //             return $q->whereNull('doh.warehouse_id')
+//     //                 ->orWhere('doh.warehouse_id', $wh_code);
+//     //         }
+
+//     //         return $q->where('doh.warehouse_id', $wh_code);
+//     //     })
+//     //     ->whereDate('doh.do_date', '>=', $fromDate)
+//     //     ->where('doh.status', '!=', 'CANCELED')
+//     //     ->whereNull('doh.deleted')
+//     //     ->when($toDate, fn($q) => $q->whereDate('doh.do_date', '<=', $toDate))
+//     //     ->select([
+//     //         'doh.id',
+//     //         'doh.do_number',
+//     //         'doh.created_at',
+//     //         DB::raw('SUM(delivery_order_detail.qty * pu.nilai_konversi_terkecil) as qty'),
+//     //         'p.code as item_code',
+//     //         'doh.do_date as trans_date',
+//     //     ])
+//     //     ->groupBy('doh.id', 'doh.do_number', 'p.code', 'doh.created_at', 'doh.do_date')
+//     //     ->orderBy('doh.do_date')
+//     //     ->get()
+//     //     ->map(fn($p) => [
+//     //         'trans_date' => $p->trans_date,
+//     //         'created_at' => $p->created_at,
+//     //         'qty_in' => 0,
+//     //         'qty_out' => $p->qty,
+//     //         'qty_adjust' => 0,
+//     //         'qty_transfer_out' => 0,
+//     //         'qty_transfer_in' => 0,
+//     //         'qty_return_in' => 0,
+//     //         'reference_type' => DeliveryOrderHeader::class,
+//     //         'reference_id' => $p->id,
+//     //         'note' => $p->do_number,
+//     //     ]);
+
+//     return DB::table('product_stock_move as psm')
+//         ->join('product as p', 'p.id', '=', 'psm.product')
+//         ->join('product_stock as ps', 'ps.product', '=', 'p.id')
+//         ->join('delivery_order_header as doh', 'doh.id', '=', 'psm.reference_id')
+//         ->where('p.code', $itemCode)
+//         ->whereDate('psm.created_at', '>=', $fromDate)
+//         ->when($toDate, fn($q) => $q->whereDate('psm.created_at', '<=', $toDate))
+//         ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('psm.company_id', $company_id))
+//         ->select([
+//             'psm.reference_id',
+//             'p.name as product_name',
+//             'p.code as item_code',
+//             'psm.product',
+//             'psm.created_at',
+//             'doh.do_number',
+//             'ps.qty as opening_stock',
+//             DB::raw('SUM(psm.qty_in) as qty_in'),
+//             DB::raw('SUM(psm.qty_out) as qty_out'),
+//             DB::raw('SUM(psm.qty_in - psm.qty_out) as current_stock'),
+//         ])
+//         ->where('psm.move_type', 'delivery_order')
+//         ->groupBy('psm.product', 'doh.do_number', 'psm.reference_id', 'p.code', 'p.name', 'ps.qty', 'psm.created_at')
+//         ->orderBy('psm.created_at')
+//         ->get()
+//         ->map(fn($p) => [
+//             'trans_date'       => $p->created_at,
+//             'created_at'       => $p->created_at,
+//             'qty_in'           => 0,
+//             'qty_out'          => $p->qty_out,
+//             'qty_adjust'       => 0,
+//             'qty_transfer_out' => 0,
+//             'qty_transfer_in'  => 0,
+//             'qty_return_in'    => 0,
+//             'reference_type'   => DeliveryOrderHeader::class,
+//             'reference_id'     => $p->reference_id,
+//             'note'             => 'Out : ' . $p->do_number,
+//         ]);
+// }
+
+// function mapCancelDo(string $itemCode, string $fromDate, ?string $toDate, $wh_code = '1', $company_id = null)
+// {
+//     return DB::table('product_stock_move as psm')
+//         ->join('product as p', 'p.id', '=', 'psm.product')
+//         ->join('product_stock as ps', 'ps.product', '=', 'p.id')
+//         ->join('delivery_order_header as doh', 'doh.id', '=', 'psm.reference_id')
+//         ->where('p.code', $itemCode)
+//         ->whereDate('psm.created_at', '>=', $fromDate)
+//         ->when($toDate, fn($q) => $q->whereDate('psm.created_at', '<=', $toDate))
+//         ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('psm.company_id', $company_id))
+//         ->select([
+//             'psm.reference_id',
+//             'p.name as product_name',
+//             'p.code as item_code',
+//             'psm.product',
+//             'psm.created_at',
+//             'doh.do_number',
+//             'ps.qty as opening_stock',
+//             DB::raw('SUM(psm.qty_in) as qty_in'),
+//             DB::raw('SUM(psm.qty_out) as qty_out'),
+//             DB::raw('SUM(psm.qty_in - psm.qty_out) as current_stock'),
+//         ])
+//         ->where('psm.move_type', 'cancel_delivery_order')
+//         ->groupBy('psm.product', 'doh.do_number', 'psm.reference_id', 'p.code', 'p.name', 'ps.qty', 'psm.created_at')
+//         ->orderBy('psm.created_at')
+//         ->get()
+//         ->map(fn($p) => [
+//             'trans_date'       => $p->created_at,
+//             'created_at'       => $p->created_at,
+//             'qty_in'           => $p->qty_in,
+//             'qty_out'          => 0,
+//             'qty_adjust'       => 0,
+//             'qty_transfer_out' => 0,
+//             'qty_transfer_in'  => 0,
+//             'qty_return_in'    => 0,
+//             'reference_type'   => DeliveryOrderHeader::class,
+//             'reference_id'     => $p->reference_id,
+//             'note'             => 'Cancel DO : ' . $p->do_number,
+//         ]);
+// }
+
+
 function mapCancelDo(string $itemCode, string $fromDate, ?string $toDate, $wh_code = '1', $company_id = null)
 {
     return DB::table('product_stock_move as psm')
         ->join('product as p', 'p.id', '=', 'psm.product')
-        ->join('product_stock as ps', 'ps.product', '=', 'p.id')
         ->join('delivery_order_header as doh', 'doh.id', '=', 'psm.reference_id')
         ->where('p.code', $itemCode)
+        ->where('psm.move_type', 'cancel_delivery_order')
         ->whereDate('psm.created_at', '>=', $fromDate)
         ->when($toDate, fn($q) => $q->whereDate('psm.created_at', '<=', $toDate))
         ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('psm.company_id', $company_id))
         ->select([
             'psm.reference_id',
-            'p.name as product_name',
             'p.code as item_code',
             'psm.product',
             'psm.created_at',
             'doh.do_number',
-            'ps.qty as opening_stock',
             DB::raw('SUM(psm.qty_in) as qty_in'),
             DB::raw('SUM(psm.qty_out) as qty_out'),
-            DB::raw('SUM(psm.qty_in - psm.qty_out) as current_stock'),
         ])
-        ->where('psm.move_type', 'cancel_delivery_order')
-        ->groupBy('psm.product', 'doh.do_number', 'psm.reference_id', 'p.code', 'p.name', 'ps.qty', 'psm.created_at')
+        ->groupBy('psm.product', 'doh.do_number', 'psm.reference_id', 'p.code', 'psm.created_at')
         ->orderBy('psm.created_at')
         ->get()
         ->map(fn($p) => [
@@ -2721,7 +3185,6 @@ function mapCancelDo(string $itemCode, string $fromDate, ?string $toDate, $wh_co
             'note'             => 'Cancel DO : ' . $p->do_number,
         ]);
 }
-
 
 function mapAdjustments(string $itemCode, string $fromDate, ?string $toDate, $wh_code = '1', $company_id = null)
 {

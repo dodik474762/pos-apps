@@ -352,7 +352,8 @@ class ClosingStockController extends Controller
                 ->whereNull('p.deleted')->get();
 
             foreach ($product_stock as $key => $value) {
-                recalculateFrom($value->product_code, $recalcStartDate, $params['tanggal'], 1, null, null, $company_id);
+                // recalculateFrom($value->product_code, $recalcStartDate, $params['tanggal'], 1, null, null, $company_id);
+                recalculateFromFifo($value->product_code, '1', $company_id, null, $recalcStartDate, $params['tanggal']);
             }
 
 
@@ -458,7 +459,8 @@ class ClosingStockController extends Controller
             // die;
 
             foreach ($product_stock as $key => $value) {
-                recalculateFrom($value->product_code, $params['tanggal_awal'], $params['tanggal'], 1, null, null, $company_id);
+                // recalculateFrom($value->product_code, $params['tanggal_awal'], $params['tanggal'], 1, null, null, $company_id);
+                recalculateFromFifo($value->product_code, '1', $company_id, null, $params['tanggal_awal'], $params['tanggal']);
             }
 
             $result['is_valid'] = true;
