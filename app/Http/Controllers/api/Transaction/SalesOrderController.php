@@ -5153,6 +5153,7 @@ class SalesOrderController extends Controller
                 $detail->tax_amount = $item['tax_amount'];
                 $detail->tax_rate = $item['tax_rate'];
                 $detail->type_tax = $item['tax_type'];
+                $detail->company_id = isset($data['company_id']) ? $data['company_id'] : 1;
                 $detail->line_no = $line_no++;
                 $detail->save();
 
