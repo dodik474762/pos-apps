@@ -1,0 +1,4 @@
+﻿Kode Product,Kode Principal,Product,Stok Awal (dari closing tanggal 30 nov),Good Receipt,Tanggal GR Diterima,Invoice,Tanggal Invoice,Delivery Order,Tanggal DO,Return,Tanggal Return,Adjust ment,Tanggal Adjustment,Saldo Akhir
+PROD-10260007,PROD-10260007,LIFE MIE DIAMOND 25KG,5,0,-,5,12-01-26,5,12-01-26,0,-,0,-,0
+PROD-10260007,PROD-10260007,LIFE MIE DIAMOND 25KG,0,10,12-02-26,10,12-03-26,6,12-03-26,0,-,0,-,4
+PROD-10260007,PROD-10260007,LIFE MIE DIAMOND 25KG,4,0,-,0,-,4,12-04-26,0,,0,,0

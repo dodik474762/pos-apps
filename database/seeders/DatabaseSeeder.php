@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             BillingMenuSeeder::class,
             ReportPenerimaanUangMenuSeeder::class,
             DashboardReturnMenuSeeder::class,
+            StockCardClosingMenuSeeder::class,
         ]);
     }
 }
