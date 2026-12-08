@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Transaction\ProductAdjustmentStock;
+use App\Services\ClosingDateValidationService;
 use App\Models\Transaction\ProductAdjustmentStockDtl;
 
 class ProductAdjustmentStockController extends Controller
@@ -88,6 +89,13 @@ class ProductAdjustmentStockController extends Controller
         // print_r($data);
         // die;
         $result['is_valid'] = false;
+
+        if ($message = ClosingDateValidationService::validate(date('Y-m-d'), $company_id)) {
+            $result['message'] = $message;
+
+            return response()->json($result);
+        }
+
         DB::beginTransaction();
         try {
             //code...

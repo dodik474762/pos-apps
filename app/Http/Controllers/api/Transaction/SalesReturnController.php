@@ -11,6 +11,7 @@ use App\Models\Transaction\SalesInvoiceHeader;
 use App\Models\Transaction\SalesOrderDetail;
 use App\Models\Transaction\SalesReturnDtl;
 use App\Models\Transaction\SalesReturnHdr;
+use App\Services\ClosingDateValidationService;
 use App\Services\Accounting\ArSubledgerService;
 use App\Services\Accounting\JournalValidationException;
 use App\Services\Accounting\SalesReturnJournalService;
@@ -398,6 +399,12 @@ class SalesReturnController extends Controller
         $userId = session('user_id');
         $result = ['is_valid' => false];
 
+        if ($message = ClosingDateValidationService::validate($data['return_date'] ?? null, session('id_company'))) {
+            $result['message'] = $message;
+
+            return response()->json($result);
+        }
+
         // echo '<pre>';
         // print_r($data);die;
 
@@ -713,6 +720,13 @@ class SalesReturnController extends Controller
 
         $result['is_valid'] = false;
         $result['data'] = $data;
+
+        if ($message = ClosingDateValidationService::validate($data['return_date'] ?? null, session('id_company'))) {
+            $result['message'] = $message;
+
+            return response()->json($result);
+        }
+
         list($customer_id, $customer_code, $customer_name, $outstanding_amount, $invoice_number) = explode('/', $data['customer_id']);
         [$products, $product_unit] = explode(':', $data['product_id']);
         $products = explode('/', $products);

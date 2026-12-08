@@ -10,6 +10,7 @@ use App\Models\Transaction\DeliveryOrderHeader;
 use App\Models\Transaction\DeliveryOrderStatusLog;
 use App\Models\Transaction\SalesOrderDetail;
 use App\Models\Transaction\SalesOrderHeader;
+use App\Services\ClosingDateValidationService;
 use App\Services\Accounting\DeliveryOrderJournalService;
 use App\Services\Accounting\JournalValidationException;
 use Illuminate\Http\Request;
@@ -227,6 +228,12 @@ class DeliveryOrderController extends Controller
         $company_id = session('id_company');
         $result = ['is_valid' => false];
 
+        if ($message = ClosingDateValidationService::validate($data['do_date'] ?? null, $company_id)) {
+            $result['message'] = $message;
+
+            return response()->json($result);
+        }
+
         // echo '<pre>';
         // print_r($data);
         // die;
@@ -390,6 +397,12 @@ class DeliveryOrderController extends Controller
         $result['is_valid'] = false;
         $userId = session('user_id');
         $company_id = session('id_company');
+
+        if ($message = ClosingDateValidationService::validate($data['do_date'] ?? null, $company_id)) {
+            $result['message'] = $message;
+
+            return response()->json($result);
+        }
 
         DB::beginTransaction();
         try {

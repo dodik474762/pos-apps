@@ -8,6 +8,7 @@ use App\Models\Master\AccountMapping;
 use App\Models\Master\Coa;
 use App\Models\Master\ProductUom;
 use App\Models\Master\Tax;
+use App\Services\ClosingDateValidationService;
 use App\Services\Accounting\ArSubledgerService;
 use App\Services\Accounting\JournalValidationException;
 use App\Services\Accounting\SalesInvoiceJournalService;
@@ -590,6 +591,12 @@ class SalesInvoiceController extends Controller
         $userId = session('user_id');
         $company_id = session('id_company');
         $result = ['is_valid' => false];
+
+        if ($message = ClosingDateValidationService::validate($data['invoice_date'] ?? null, $company_id)) {
+            $result['message'] = $message;
+
+            return response()->json($result);
+        }
 
         // PRD (Kontrol Koreksi): ambil kondisi invoice sebelum perubahan bila invoice
         // sudah memiliki DO/PL, sekaligus batasi aksi koreksi ke role berwenang.

@@ -10,6 +10,7 @@ use App\Models\Transaction\GoodReceipt;
 use App\Models\Transaction\GoodReceiptDtl;
 use App\Models\Transaction\PurchaseOrder;
 use App\Models\Transaction\PurchaseOrderDetail;
+use App\Services\ClosingDateValidationService;
 use App\Services\Accounting\GoodReceiptJournalService;
 use App\Services\Accounting\JournalValidationException;
 use Illuminate\Http\Request;
@@ -83,6 +84,13 @@ class GoodReceiptController extends Controller
         $users = session('user_id');
         $company_id = session('id_company');
         $result['is_valid'] = false;
+
+        if ($message = ClosingDateValidationService::validate($data['received_date'] ?? null, $company_id)) {
+            $result['message'] = $message;
+
+            return response()->json($result);
+        }
+
         DB::beginTransaction();
         try {
             // code...
