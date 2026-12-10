@@ -89,6 +89,12 @@
                                         <i class="ri-store-2-fill me-1 align-bottom"></i> All {{ $title }}
                                     </a>
                                 </li>
+                                <li class="nav-item">
+                                    <a class="nav-link History py-3" data-bs-toggle="tab" id="History"
+                                        href="#list-history" role="tab" aria-selected="false">
+                                        <i class="ri-history-line me-1 align-bottom"></i> History Transaksi
+                                    </a>
+                                </li>
                             </ul>
 
                             <div class="tab-content">
@@ -106,6 +112,62 @@
                                     @endif
                                     <div class="table-responsive table-card mb-1" style="height: 350px">
                                         <table class="table table-nowrap align-middle" id="table-data">
+                                            <thead class="text-muted table-light">
+                                                <tr class="text-uppercase">
+                                                    <th>Kode Product</th>
+                                                    <th>Kode Principal</th>
+                                                    <th>Product</th>
+                                                    <th>Vendor</th>
+                                                    <th>Principal</th>
+                                                    <th>Stok Awal</th>
+                                                    <th>Good Receipt</th>
+                                                    <th>Tanggal GR</th>
+                                                    <th>Invoice</th>
+                                                    <th>Tanggal Invoice</th>
+                                                    <th>Delivery Order</th>
+                                                    <th>Tanggal DO</th>
+                                                    <th>Return</th>
+                                                    <th>Tanggal Return</th>
+                                                    <th>Adjustment</th>
+                                                    <th>Tanggal Adjustment</th>
+                                                    <th>Saldo Akhir</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="list">
+                                            </tbody>
+                                        </table>
+                                        <div class="noresult" style="display: none">
+                                            <div class="text-center">
+                                                <lord-icon src="https://cdn.lordicon.com/msoeawqm.json" trigger="loop"
+                                                    colors="primary:#405189,secondary:#0ab39c"
+                                                    style="width:75px;height:75px"></lord-icon>
+                                                <h5 class="mt-2">Sorry! No Result Found</h5>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="tab-pane" id="list-history">
+                                    <div class="row g-3 mb-3">
+                                        <div class="col-xxl-2 col-sm-4">
+                                            <label class="form-label">Tanggal Awal</label>
+                                            <input type="date" class="form-control" id="filter-history-start"
+                                                value="{{ $history_date_start }}" placeholder="Select date">
+                                        </div>
+                                        <div class="col-xxl-2 col-sm-4">
+                                            <label class="form-label">Tanggal Akhir</label>
+                                            <input type="date" class="form-control" id="filter-history-end"
+                                                value="{{ $history_date_end }}" placeholder="Select date">
+                                        </div>
+                                        <div class="col-xxl-1 col-sm-4">
+                                            <label class="form-label">&nbsp;</label>
+                                            <button type="button" class="btn btn-primary w-100"
+                                                onclick="StockCardClosing.filterHistory();">
+                                                <i class="ri-equalizer-fill me-1 align-bottom"></i> Filters
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="table-responsive table-card mb-1" style="height: 350px">
+                                        <table class="table table-nowrap align-middle" id="table-data-history">
                                             <thead class="text-muted table-light">
                                                 <tr class="text-uppercase">
                                                     <th>Kode Product</th>

@@ -65,6 +65,9 @@ class StockCardClosingController extends Controller
 
         $data['min_tanggal'] = $data['date_start'];
 
+        $data['history_date_start'] = Carbon::parse($data['tanggal'])->startOfMonth()->format('Y-m-d');
+        $data['history_date_end'] = $data['tanggal'];
+
         $data['data'] = [];
         $data['title'] = $this->getTitle();
         $data['title_parent'] = $this->getTitleParent();

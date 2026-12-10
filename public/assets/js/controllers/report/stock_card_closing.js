@@ -61,6 +61,22 @@ let StockCardClosing = {
             dateStart;
     },
 
+    filterHistory: () => {
+        let dateStart = $("#filter-history-start").val();
+        let dateEnd = $("#filter-history-end").val();
+        if (dateStart && dateEnd && dateStart > dateEnd) {
+            message.sweetError(
+                "Informasi",
+                "Tanggal awal tidak boleh setelah tanggal akhir.",
+            );
+            return;
+        }
+
+        if (StockCardClosing.historyDataTable) {
+            StockCardClosing.historyDataTable.ajax.reload();
+        }
+    },
+
     closing: (elm, e) => {
         e.preventDefault();
         if (!StockCardClosing.isValidClosingDate()) {
@@ -250,6 +266,134 @@ let StockCardClosing = {
 
         $(".dataTables_length select").addClass("form-select form-select-sm");
     },
+
+    getDataHistory: async () => {
+        let tableData = $("table#table-data-history");
+
+        StockCardClosing.historyDataTable = tableData.DataTable({
+            processing: true,
+            serverSide: true,
+            ordering: true,
+            autoWidth: false,
+            destroy: true,
+            fixedHeader: true,
+            fixedColumns: {
+                leftColumns: 3,
+            },
+            order: [[0, "asc"]],
+            aLengthMenu: [
+                [25, 50, 100],
+                [25, 50, 100],
+            ],
+            lengthChange: !1,
+            language: {
+                paginate: {
+                    previous: "<i class='mdi mdi-chevron-left'>",
+                    next: "<i class='mdi mdi-chevron-right'>",
+                },
+                emptyTable: "Tidak ada transaksi pada periode ini",
+                zeroRecords: "Data tidak ditemukan",
+            },
+            drawCallback: function () {
+                $(".dataTables_paginate > .pagination").addClass(
+                    "pagination-rounded",
+                );
+            },
+            ajax: {
+                url: url.base_url(StockCardClosing.moduleApi()) + "getData",
+                type: "POST",
+                headers: {
+                    "X-CSRF-TOKEN": StockCardClosing.csrf_token(),
+                },
+                data: function (d) {
+                    d.date_start = $("#filter-history-start").val();
+                    d.tanggal = $("#filter-history-end").val();
+                    d.principal = $("#filter-principal").val();
+                    d.source = "transaction";
+                },
+            },
+            deferRender: true,
+            dom: "Bftrip",
+            buttons: [
+                {
+                    extend: "excel",
+                    className: "btn btn-sm btn-soft-success",
+                    text: '<i class="ri-file-excel-2-line align-bottom me-1"></i> Export Excel',
+                    filename: "StockCardClosingHistory",
+                    action: newexportaction,
+                },
+            ],
+            columns: [
+                { data: "item_code", render: (data) => data ?? "-" },
+                { data: "principal_code", render: (data) => data ?? "-" },
+                { data: "product_name", render: (data) => data ?? "-" },
+                { data: "vendor_name", render: (data) => data ?? "-" },
+                { data: "principal_name", render: (data) => data ?? "-" },
+                {
+                    data: "opening_balance",
+                    className: "text-end",
+                    render: (data) => StockCardClosing.number(data),
+                },
+                {
+                    data: "gr_qty",
+                    className: "text-end",
+                    render: (data) => StockCardClosing.number(data),
+                },
+                {
+                    data: "gr_qty",
+                    render: (data, type, row) =>
+                        StockCardClosing.dateCell(row, row.gr_qty),
+                },
+                {
+                    data: "invoice_qty",
+                    className: "text-end",
+                    render: (data) => StockCardClosing.number(data),
+                },
+                {
+                    data: "invoice_qty",
+                    render: (data, type, row) =>
+                        StockCardClosing.dateCell(row, row.invoice_qty),
+                },
+                {
+                    data: "do_qty",
+                    className: "text-end",
+                    render: (data) => StockCardClosing.number(data),
+                },
+                {
+                    data: "do_qty",
+                    render: (data, type, row) =>
+                        StockCardClosing.dateCell(row, row.do_qty),
+                },
+                {
+                    data: "return_qty",
+                    className: "text-end",
+                    render: (data) => StockCardClosing.number(data),
+                },
+                {
+                    data: "return_qty",
+                    render: (data, type, row) =>
+                        StockCardClosing.dateCell(row, row.return_qty),
+                },
+                {
+                    data: "adjust_qty",
+                    className: "text-end",
+                    render: (data) => StockCardClosing.number(data),
+                },
+                {
+                    data: "adjust_qty",
+                    render: (data, type, row) =>
+                        StockCardClosing.dateCell(row, row.adjust_qty),
+                },
+                {
+                    data: "closing_balance",
+                    className: "text-end",
+                    render: (data) => `<strong>${StockCardClosing.number(data)}</strong>`,
+                },
+            ],
+        });
+
+        $(".dataTables_length select").addClass("form-select form-select-sm");
+    },
 };
 
 function newexportaction(e, dt, button, config) {
@@ -336,4 +480,5 @@ $(function () {
         StockCardClosing.syncClosingDate();
     });
     StockCardClosing.getData();
+    StockCardClosing.getDataHistory();
 });

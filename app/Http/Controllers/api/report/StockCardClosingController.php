@@ -33,7 +33,15 @@ class StockCardClosingController extends Controller
         $previousClosing = $this->previousClosingDate($companyId, $dateEnd);
         $minDateStart = $previousClosing ? Carbon::parse($previousClosing)->addDay()->format('Y-m-d') : Carbon::parse($dateEnd)->startOfMonth()->format('Y-m-d');
         $dateStart = $_POST['date_start'] ?? '';
-        if ($dateStart === '' || $dateStart < $minDateStart || $dateStart > $dateEnd) {
+        $source = $_POST['source'] ?? '';
+
+        // History Transaksi tidak terikat tanggal closing, jadi tanggal awal tidak di-clamp
+        // berdasarkan closing sebelumnya.
+        if ($source === 'transaction') {
+            if ($dateStart === '' || $dateStart > $dateEnd) {
+                $dateStart = Carbon::parse($dateEnd)->startOfMonth()->format('Y-m-d');
+            }
+        } elseif ($dateStart === '' || $dateStart < $minDateStart || $dateStart > $dateEnd) {
             $dateStart = $minDateStart;
         }
 
@@ -43,7 +51,10 @@ class StockCardClosingController extends Controller
 
         // Sumber qty: stock_cards (sudah closing) atau transaksi (belum closing).
         // Saldo selalu dihitung dengan rumus yang sama di buildRunningRows().
-        if ($isClosed) {
+        // History Transaksi (source=transaction) selalu memakai transaksi, tidak melihat closedRows.
+        if ($source === 'transaction') {
+            $rows = $this->transactionRows($dateStart, $dateEnd, $companyId, $principal, $whCode);
+        } elseif ($isClosed) {
             $rows = $this->closedRows($dateStart, $dateEnd, $companyId, $principal, $whCode);
         } else {
             $rows = $this->transactionRows($dateStart, $dateEnd, $companyId, $principal, $whCode);
