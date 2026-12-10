@@ -253,6 +253,9 @@ let ReportPenjualan = {
                     extend: "excel",
                     filename: "ReportPenjualan",
                     action: newexportaction,
+                    exportOptions: {
+                        columns: ":visible",
+                    },
                 },
             ],
             columns: (() => {
@@ -752,6 +755,9 @@ let ReportPenjualan = {
                     extend: "excel",
                     filename: "ReportPenjualanDetailDiskon",
                     action: newexportaction,
+                    exportOptions: {
+                        columns: ":visible",
+                    },
                 },
             ],
             columns: [
@@ -2561,6 +2567,9 @@ let ReportPenjualan = {
                     extend: "excel",
                     filename: "ReportPenjualanPerProduct",
                     action: newexportaction,
+                    exportOptions: {
+                        columns: ":visible",
+                    },
                 },
             ],
             columns: [
