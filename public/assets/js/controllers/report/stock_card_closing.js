@@ -77,6 +77,48 @@ let StockCardClosing = {
         }
     },
 
+    recalculateHistory: (elm, e) => {
+        e.preventDefault();
+        $.ajax({
+            type: "POST",
+            dataType: "json",
+            data: {
+                tanggal: $("#filter-history-end").val(),
+                date_start: $("#filter-history-start").val(),
+                principal: $("#filter-principal").val(),
+            },
+            headers: {
+                "X-CSRF-TOKEN": StockCardClosing.csrf_token(),
+            },
+            url: url.base_url(StockCardClosing.moduleApi()) + "recalculate",
+            beforeSend: () => {
+                message.loadingProses("Proses Recalculate Stock...");
+            },
+            error: function (err) {
+                message.closeLoading();
+                message.sweetError(
+                    "Informasi",
+                    "Gagal Melakukan Recalculate Stock - " + err.statusText,
+                );
+            },
+            success: function (resp) {
+                message.closeLoading();
+                if (resp.is_valid) {
+                    message.sweetSuccess("Berhasil", resp.message);
+                    if (StockCardClosing.historyDataTable) {
+                        StockCardClosing.historyDataTable.ajax.reload(null, false);
+                    }
+                    let mainTable = $("table#table-data").DataTable();
+                    if (mainTable) {
+                        mainTable.ajax.reload(null, false);
+                    }
+                } else {
+                    message.sweetError("Informasi", resp.message);
+                }
+            },
+        });
+    },
+
     closing: (elm, e) => {
         e.preventDefault();
         if (!StockCardClosing.isValidClosingDate()) {

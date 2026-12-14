@@ -165,6 +165,16 @@
                                                 <i class="ri-equalizer-fill me-1 align-bottom"></i> Filters
                                             </button>
                                         </div>
+                                        @if ($akses->stock_card_closing->update == 1)
+                                            <div class="col-xxl-2 col-sm-4">
+                                                <label class="form-label">&nbsp;</label>
+                                                <button type="button" class="btn btn-warning w-100"
+                                                    onclick="StockCardClosing.recalculateHistory(this, event);">
+                                                    <i class="ri-arrow-left-right-fill me-1 align-bottom"></i>
+                                                    Recalculate
+                                                </button>
+                                            </div>
+                                        @endif
                                     </div>
                                     <div class="table-responsive table-card mb-1" style="height: 350px">
                                         <table class="table table-nowrap align-middle" id="table-data-history">

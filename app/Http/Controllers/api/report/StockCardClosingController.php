@@ -176,6 +176,95 @@ class StockCardClosingController extends Controller
         return response()->json($result);
     }
 
+    public function recalculate(Request $request)
+    {
+        $result = [
+            'is_valid' => false,
+            'message' => 'Gagal Melakukan Recalculate Stock.',
+        ];
+
+        $params = $request->all();
+        $companyId = session('id_company');
+        $dateEnd = !empty($params['tanggal']) ? Carbon::parse($params['tanggal'])->format('Y-m-d') : date('Y-m-d');
+        $dateStart = !empty($params['date_start']) ? Carbon::parse($params['date_start'])->format('Y-m-d') : Carbon::parse($dateEnd)->startOfMonth()->format('Y-m-d');
+        $principal = $params['principal'] ?? '';
+        $whCode = (string) ($params['wh_code'] ?? '1');
+
+        if ($dateStart > $dateEnd) {
+            $result['message'] = 'Tanggal awal tidak boleh setelah tanggal akhir.';
+
+            return response()->json($result);
+        }
+
+        DB::beginTransaction();
+        try {
+            $rows = $this->transactionRows($dateStart, $dateEnd, $companyId, $principal, $whCode);
+            $openingBalances = $this->openingBalances($dateStart, $companyId, $whCode);
+            $movingCodes = collect($rows)->pluck('item_code')->unique()->all();
+            $rows = collect($rows)
+                ->merge($this->idleRows($openingBalances, $movingCodes, $dateEnd, $companyId, $principal))
+                ->all();
+
+            if (empty($rows)) {
+                DB::rollBack();
+                $result['message'] = 'Tidak ada transaksi pada periode ini.';
+
+                return response()->json($result);
+            }
+
+            $rows = $this->buildRunningRows($rows, $openingBalances);
+            $updated = $this->updateProductStockBalances($rows, $companyId, $whCode);
+
+            $result['is_valid'] = true;
+            $result['message'] = 'Berhasil Melakukan Recalculate Stock. ' . $updated . ' produk diperbarui.';
+            DB::commit();
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            $result['message'] = 'Gagal Melakukan Recalculate Stock - ' . $th->getMessage() . ' LINE - ' . $th->getLine();
+        }
+
+        return response()->json($result);
+    }
+
+    private function updateProductStockBalances(array $rows, $companyId, string $whCode): int
+    {
+        $lastBalances = [];
+        foreach ($rows as $row) {
+            $lastBalances[(int) $row['product_id']] = $row['closing_balance'];
+        }
+
+        $updated = 0;
+        foreach ($lastBalances as $productId => $qty) {
+            $baseUnit = DB::table('product_uom')
+                ->where('product', $productId)
+                ->where('state', 'small')
+                ->whereNull('deleted')
+                ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))
+                ->value('unit_tujuan');
+
+            if ($baseUnit === null) {
+                $baseUnit = DB::table('product')->where('id', $productId)->value('unit');
+            }
+
+            if ($baseUnit === null) {
+                continue;
+            }
+
+            $affected = DB::table('product_stock')
+                ->where('product', $productId)
+                ->where('warehouse', (int) $whCode)
+                ->where('unit', $baseUnit)
+                ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))
+                ->update(['qty' => $qty]);
+
+            if ($affected > 0) {
+                $updated++;
+            }
+        }
+
+        return $updated;
+    }
+
     private function previousClosingDate($companyId, string $dateEnd): ?string
     {
         $closing = StockClosing::when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))

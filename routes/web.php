@@ -902,6 +902,7 @@ Route::post('api/transaksi/closing-stock/recalculate', [TransactionClosingStockC
 
 Route::post('api/report/stock_card_closing/getData', [ApiStockCardClosingController::class, 'getData']);
 Route::post('api/report/stock_card_closing/closing', [ApiStockCardClosingController::class, 'closing']);
+Route::post('api/report/stock_card_closing/recalculate', [ApiStockCardClosingController::class, 'recalculate']);
 
 Route::post('api/report/inventory-valuation/getData', [ApiInventoryValuationController::class, 'getData']);
 Route::post('api/report/inventory-valuation/getSummary', [ApiInventoryValuationController::class, 'getSummary']);
