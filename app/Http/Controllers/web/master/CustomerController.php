@@ -258,4 +258,24 @@ class CustomerController extends Controller
         $datadb = DB::table('price_list as pl')->whereNull('deleted')->get();
         return $datadb;
     }
+
+    public function import()
+    {
+        $data['data'] = [];
+        $data['title'] = 'Import '.$this->getTitle();
+        $data['title_parent'] = $this->getTitleParent();
+        $view = view('web.customer.form_import', $data);
+        $put['title_content'] = $this->getTitle();
+        $put['title_top'] = 'Import '.$this->getTitle();
+        $put['title_parent'] = $this->getTitleParent();
+        $put['view_file'] = $view;
+        $put['header_data'] = $this->getHeaderCss();
+
+        return view('web.template.main', $put);
+    }
+
+    public function downloadSample()
+    {
+        return (new MasterCustomerController)->downloadSample();
+    }
 }

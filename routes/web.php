@@ -178,6 +178,8 @@ Route::get('master/customer_category/ubah', [CustomerCategoryController::class, 
 
 Route::get('master/customer', [CustomerController::class, 'index']);
 Route::get('master/customer/add', [CustomerController::class, 'add']);
+Route::get('master/customer/import', [CustomerController::class, 'import']);
+Route::get('master/customer/download_sample', [CustomerController::class, 'downloadSample']);
 Route::get('master/customer/detail', [CustomerController::class, 'detail']);
 Route::get('master/customer/ubah', [CustomerController::class, 'ubah']);
 
@@ -465,6 +467,7 @@ Route::post('api/master/customer_category/delete', [MasterCustomerCategoryContro
 Route::post('api/master/customer_category/confirmDelete', [MasterCustomerCategoryController::class, 'confirmDelete']);
 
 Route::post('api/master/customer/getData', [MasterCustomerController::class, 'getData']);
+Route::post('api/master/customer/submit_import', [MasterCustomerController::class, 'submitImport']);
 Route::post('api/master/customer/getDataReport', [MasterCustomerController::class, 'getDataReport']);
 Route::post('api/master/customer/getDataAcc', [MasterCustomerController::class, 'getDataAcc']);
 Route::post('api/master/customer/getDataAccHistory', [MasterCustomerController::class, 'getDataAccHistory']);

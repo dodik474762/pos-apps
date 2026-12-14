@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\api\master;
 
 use App\Http\Controllers\Controller;
+use App\Imports\CustomerImport;
 use App\Models\Master\Customer;
 use App\Models\Master\Region;
 use App\Models\Master\ProductUom;
@@ -11,6 +12,8 @@ use App\Models\Master\Users;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Validator;
+use Maatwebsite\Excel\Facades\Excel;
 
 class CustomerController extends Controller
 {
@@ -971,5 +974,441 @@ class CustomerController extends Controller
         }
 
         return response()->json($result);
+    }
+
+    public function downloadSample()
+    {
+        $companyId = session('id_company');
+
+        $category = DB::table('customer_category')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn ($q) => $q->where('company_id', $companyId))
+            ->orderBy('id')->first();
+
+        $term = DB::table('term_of_payment')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn ($q) => $q->where('company_id', $companyId))
+            ->orderBy('id')->first();
+
+        $priceList = DB::table('price_list')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn ($q) => $q->where('company_id', $companyId))
+            ->orderBy('id')->first();
+
+        $pasar = DB::table('pasar')->whereNull('deleted')->orderBy('id')->first();
+
+        $provinsi = Region::where('type', 'PROVINSI')->whereNull('deleted')->orderBy('id')->first();
+        $kota = $provinsi
+            ? Region::where('type', 'KOTA')->where('parent', $provinsi->id)->whereNull('deleted')->orderBy('id')->first()
+            : null;
+        $kecamatan = $kota
+            ? Region::where('type', 'KECAMATAN')->where('parent', $kota->id)->whereNull('deleted')->orderBy('id')->first()
+            : null;
+        $kelurahan = $kecamatan
+            ? Region::where('type', 'KELURAHAN')->where('parent', $kecamatan->id)->whereNull('deleted')->orderBy('id')->first()
+            : null;
+
+        $headers = [
+            'code',
+            'nama_customer',
+            'pic',
+            'phone',
+            'office_contact',
+            'email',
+            'address',
+            'provinsi',
+            'kota',
+            'kecamatan',
+            'kelurahan',
+            'pasar',
+            'customer_category',
+            'payment_terms',
+            'price_list',
+            'credit_limit',
+            'min_invoice',
+            'max_print_invoice',
+            'max_retur',
+            'currency',
+            'no_ktp',
+            'npwp',
+            'latitude',
+            'longitude',
+            'reference_number',
+            'channel_outlet',
+            'sub_channel_outlet',
+        ];
+
+        $example = [
+            '',
+            'CONTOH CUSTOMER',
+            'BUDI',
+            '081234567890',
+            '0274123456',
+            'contoh@email.com',
+            'JL. CONTOH NO. 1',
+            $provinsi->name ?? '',
+            $kota->name ?? '',
+            $kecamatan->name ?? '',
+            $kelurahan->name ?? '',
+            $pasar->nama_pasar ?? '',
+            $category->category ?? '',
+            $term->code ?? '',
+            $priceList->name ?? '',
+            '0',
+            '1',
+            '1',
+            '0',
+            'IDR',
+            '',
+            '',
+            '',
+            '',
+            '',
+            'RETAIL UMUM',
+            'RT-RETAIL UMUM',
+        ];
+
+        return response()->streamDownload(function () use ($headers, $example) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, $headers);
+            fputcsv($out, $example);
+            fclose($out);
+        }, 'Sample_Import_Customer.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function submitImport(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => [
+                'required',
+                'file',
+                function ($attribute, $value, $fail) {
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if (! in_array($ext, ['csv', 'xlsx', 'xls'])) {
+                        $fail('File harus berformat CSV, XLSX, atau XLS.');
+                    }
+                },
+            ],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'is_valid' => false,
+                'message' => 'File tidak valid',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $import = new CustomerImport;
+        Excel::import($import, $request->file('file'));
+
+        $rows = collect($import->rows ?? [])
+            ->map(fn ($row) => $row->toArray())
+            ->filter(fn ($row) => collect($row)->filter(fn ($value) => trim((string) $value) !== '')->isNotEmpty())
+            ->values()
+            ->all();
+
+        $result = ['is_valid' => false, 'message' => 'Error', 'total' => count($rows)];
+
+        if (empty($rows)) {
+            $result['message'] = 'Data import kosong';
+
+            return response()->json($result);
+        }
+
+        $companyId = session('id_company');
+        $userId = session('user_id');
+        $imported = 0;
+        $failed = 0;
+        $errors = [];
+
+        DB::beginTransaction();
+        try {
+            foreach ($rows as $index => $row) {
+                $line = $index + 2;
+                try {
+                    $namaCustomer = trim((string) ($row['nama_customer'] ?? ''));
+                    if ($namaCustomer === '') {
+                        throw new \Exception('nama_customer wajib diisi');
+                    }
+
+                    $kategoriValue = trim((string) ($row['customer_category'] ?? ''));
+                    $customerCategory = $this->resolveCategoryId($kategoriValue, $companyId);
+                    if ($customerCategory === null) {
+                        throw new \Exception('Kategori customer tidak ditemukan: '.$kategoriValue);
+                    }
+
+                    $termValue = trim((string) ($row['payment_terms'] ?? ''));
+                    $paymentTerms = null;
+                    if ($termValue !== '') {
+                        $paymentTerms = $this->resolveTermId($termValue, $companyId);
+                        if ($paymentTerms === null) {
+                            throw new \Exception('Payment term tidak ditemukan: '.$termValue);
+                        }
+                    }
+
+                    $priceListValue = trim((string) ($row['price_list'] ?? ''));
+                    $priceList = null;
+                    if ($priceListValue !== '') {
+                        $priceList = $this->resolvePriceListId($priceListValue, $companyId);
+                        if ($priceList === null) {
+                            throw new \Exception('Price list tidak ditemukan: '.$priceListValue);
+                        }
+                    }
+
+                    $provinsiId = $this->resolveRegionId($row['provinsi'] ?? '', 'PROVINSI');
+                    $kotaId = $this->resolveRegionId($row['kota'] ?? '', 'KOTA', $provinsiId);
+                    $kecamatanId = $this->resolveRegionId($row['kecamatan'] ?? '', 'KECAMATAN', $kotaId);
+                    $kelurahanId = $this->resolveRegionId($row['kelurahan'] ?? '', 'KELURAHAN', $kecamatanId);
+
+                    $this->assertResolved($row['provinsi'] ?? '', $provinsiId, 'Provinsi');
+                    $this->assertResolved($row['kota'] ?? '', $kotaId, 'Kota');
+                    $this->assertResolved($row['kecamatan'] ?? '', $kecamatanId, 'Kecamatan');
+                    $this->assertResolved($row['kelurahan'] ?? '', $kelurahanId, 'Kelurahan');
+
+                    $pasarValue = trim((string) ($row['pasar'] ?? ''));
+                    $pasarId = null;
+                    if ($pasarValue !== '') {
+                        $pasarId = $this->resolvePasarId($pasarValue, $companyId);
+                        if ($pasarId === null) {
+                            throw new \Exception('Pasar tidak ditemukan: '.$pasarValue);
+                        }
+                    }
+
+                    $code = trim((string) ($row['code'] ?? ''));
+                    if ($code === '') {
+                        $code = generateCodeCustomer();
+                    } else {
+                        $exists = Customer::when($companyId !== null && $companyId !== '', fn ($q) => $q->where('company_id', $companyId))
+                            ->where('code', $code)
+                            ->whereNull('deleted')
+                            ->exists();
+                        if ($exists) {
+                            throw new \Exception('Code customer sudah digunakan: '.$code);
+                        }
+                    }
+
+                    $customer = new Customer;
+                    $customer->code = $code;
+                    $customer->nama_customer = $namaCustomer;
+                    $customer->pic = trim((string) ($row['pic'] ?? '')) ?: '-';
+                    $customer->phone = trim((string) ($row['phone'] ?? ''));
+                    $customer->office_contact = trim((string) ($row['office_contact'] ?? ''));
+                    $customer->email = trim((string) ($row['email'] ?? ''));
+                    $customer->address = trim((string) ($row['address'] ?? ''));
+                    $customer->provinsi = $provinsiId;
+                    $customer->kota = $kotaId;
+                    $customer->kecamatan = $kecamatanId;
+                    $customer->kelurahan = $kelurahanId;
+                    $customer->pasar = $pasarId;
+                    $customer->customer_category = $customerCategory;
+                    $customer->payment_terms = $paymentTerms;
+                    $customer->price_list = $priceList;
+                    $customer->credit_limit = $this->toNumber($row['credit_limit'] ?? null);
+                    $customer->min_invoice = $this->toNumber($row['min_invoice'] ?? null) ?? 1;
+                    $customer->max_print_invoice = $this->toNumber($row['max_print_invoice'] ?? null) ?? 1;
+                    $customer->max_retur = $this->toNumber($row['max_retur'] ?? null) ?? 0;
+                    $customer->currency = trim((string) ($row['currency'] ?? '')) ?: 'IDR';
+                    $customer->no_ktp = trim((string) ($row['no_ktp'] ?? ''));
+                    $customer->npwp = trim((string) ($row['npwp'] ?? ''));
+                    $customer->latitude = trim((string) ($row['latitude'] ?? ''));
+                    $customer->longitude = trim((string) ($row['longitude'] ?? ''));
+                    $customer->reference_number = trim((string) ($row['reference_number'] ?? '')) ?: 'IMPORT'.date('Ymd');
+                    $customer->channel_outlet = $this->resolveDictionaryValue($row['channel_outlet'] ?? '', 'CHANNEL_OUTLET');
+                    $customer->sub_channel_outlet = $this->resolveDictionaryValue($row['sub_channel_outlet'] ?? '', 'SUB_CHANNEL_OUTLET');
+                    $customer->branch = 'YOGYAKARTA';
+                    $customer->users = $userId;
+                    setCompanyId($customer, $companyId);
+                    $customer->save();
+
+                    $imported++;
+                } catch (\Throwable $th) {
+                    $failed++;
+                    $errors[] = 'Baris '.$line.': '.$th->getMessage();
+                }
+            }
+
+            if ($failed > 0) {
+                DB::rollBack();
+                $result['message'] = 'Import gagal. '.$errors[0];
+                $result['errors'] = $errors;
+                $result['imported'] = 0;
+                $result['failed'] = $failed;
+
+                return response()->json($result);
+            }
+
+            DB::commit();
+            $result['is_valid'] = true;
+            $result['message'] = 'Success '.$imported.' Imported dan Failed Imported 0';
+            $result['imported'] = $imported;
+            $result['failed'] = 0;
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            $result['message'] = 'Error '.$th->getMessage();
+        }
+
+        return response()->json($result);
+    }
+
+    private function resolveCategoryId($value, $companyId)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('customer_category')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn ($q) => $q->where('company_id', $companyId));
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value);
+            } else {
+                $q->whereRaw('LOWER(category) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('category', 'LIKE', '%'.$value.'%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function resolveTermId($value, $companyId)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('term_of_payment')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn ($q) => $q->where('company_id', $companyId));
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value);
+            } else {
+                $q->whereRaw('LOWER(code) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('code', 'LIKE', '%'.$value.'%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function resolvePriceListId($value, $companyId)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('price_list')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn ($q) => $q->where('company_id', $companyId));
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value);
+            } else {
+                $q->whereRaw('LOWER(name) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('name', 'LIKE', '%'.$value.'%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function resolvePasarId($value, $companyId)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('pasar')->whereNull('deleted');
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value);
+            } else {
+                $q->whereRaw('LOWER(nama_pasar) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('nama_pasar', 'LIKE', '%'.$value.'%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function resolveRegionId($value, $type, $parent = null)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('region')->whereNull('deleted')->where('type', $type);
+        if ($parent !== null && $parent !== '') {
+            $query->where('parent', $parent);
+        }
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value)->orWhere('code', $value);
+            } else {
+                $q->whereRaw('LOWER(name) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('name', 'LIKE', '%'.$value.'%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function resolveDictionaryValue($value, $context)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $data = DB::table('dictionary')->whereNull('deleted')
+            ->where('context', $context)
+            ->where(function ($q) use ($value) {
+                $q->where('term_id', $value)
+                    ->orWhereRaw('LOWER(keterangan) = ?', [strtolower($value)]);
+            })
+            ->first();
+
+        return $data->term_id ?? $value;
+    }
+
+    private function assertResolved($raw, $resolved, $label)
+    {
+        $raw = trim((string) $raw);
+        if ($raw !== '' && $resolved === null) {
+            throw new \Exception($label.' tidak ditemukan: '.$raw);
+        }
+    }
+
+    private function toNumber($value)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        return (float) str_replace(['.', ','], '', $value);
     }
 }

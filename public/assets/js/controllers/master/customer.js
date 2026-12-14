@@ -55,6 +55,54 @@ let Customer = {
         window.location.href = url.base_url(Customer.module()) + "add";
     },
 
+    import: (elm, e) => {
+        e.preventDefault();
+        window.location.href = url.base_url(Customer.module()) + "import";
+    },
+
+    submitImport: (elm, e) => {
+        e.preventDefault();
+        const file = $(elm).find("input[name='file']")[0].files[0];
+        if (!file) {
+            message.sweetError("Informasi", "Pilih file terlebih dahulu");
+            return;
+        }
+
+        let params = new FormData();
+        params.append("file", file);
+
+        $.ajax({
+            type: "POST",
+            dataType: "json",
+            data: params,
+            url: url.base_url(Customer.moduleApi()) + "submit_import",
+            processData: false,
+            contentType: false,
+            headers: {
+                "X-CSRF-TOKEN": Customer.csrf_token(),
+            },
+            beforeSend: () => {
+                message.loadingProses("Proses Import Data...");
+            },
+            error: function () {
+                message.closeLoading();
+                message.sweetError("Informasi", "Gagal");
+            },
+            success: function (resp) {
+                message.closeLoading();
+                if (resp.is_valid) {
+                    message.sweetSuccess();
+                    setTimeout(function () {
+                        Customer.back();
+                    }, 1000);
+                } else {
+                    let detail = resp.errors && resp.errors.length ? resp.errors[0] : resp.message;
+                    message.sweetError("Informasi", detail);
+                }
+            },
+        });
+    },
+
     // getPostInput: () => {
     //     let data = {
     //         id: $("input#id").val(),
