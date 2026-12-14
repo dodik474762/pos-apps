@@ -36,6 +36,12 @@
                                             id="create-btn" href="javascript:void(0);"
                                             onclick="Product.add(this, event)"><i
                                                 class="ri-add-line align-bottom me-1"></i> Create New</a>
+                                        <a type="button" class="btn btn-info" href="javascript:void(0);"
+                                            onclick="Product.importMaster(this, event)"><i
+                                                class="ri-upload-2-line align-bottom me-1"></i> Import Master</a>
+                                        <a type="button" class="btn btn-outline-success"
+                                            href="{{ url('master/product/download_sample') }}"><i
+                                                class="ri-download-2-line align-bottom me-1"></i> Sample CSV</a>
                                     </div>
                                 @endif
                             </div>

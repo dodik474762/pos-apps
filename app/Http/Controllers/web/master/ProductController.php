@@ -378,6 +378,27 @@ class ProductController extends Controller
         return view('web.template.main', $put);
     }
 
+    public function importMaster(Request $request)
+    {
+        $data = $request->all();
+
+        $data['data'] = [];
+        $data['title_parent'] = $this->getTitleParent();
+        $data['title'] = 'Form Import Master ' . $this->getTitle();
+        $view = view('web.product.form_import_master', $data);
+        $put['title_content'] = $this->getTitle();
+        $put['title_top'] = 'Form Import Master ' . $this->getTitle();
+        $put['title_parent'] = $this->getTitleParent();
+        $put['view_file'] = $view;
+        $put['header_data'] = $this->getHeaderCss();
+        return view('web.template.main', $put);
+    }
+
+    public function downloadSampleMaster()
+    {
+        return (new MasterProductController())->downloadSampleMaster();
+    }
+
     public function generateStock()
     {
         $company_id = session('id_company');

@@ -24,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Maatwebsite\Excel\Facades\Excel;
 use Tymon\JWTAuth\Facades\JWTAuth;
@@ -1965,5 +1966,471 @@ class ProductController extends Controller
 
 
         return response()->json($result);
+    }
+
+    public function downloadSampleMaster()
+    {
+        $companyId = session('id_company');
+
+        $unitNames = [];
+        foreach (['PCS', 'RENCENG', 'CARTON'] as $preferredName) {
+            $unit = Unit::when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))
+                ->whereNull('deleted')
+                ->where('name', $preferredName)
+                ->first();
+            if ($unit) {
+                $unitNames[] = $unit->name;
+            }
+        }
+
+        if (count($unitNames) < 3) {
+            $units = Unit::when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))
+                ->whereNull('deleted')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($units as $unit) {
+                if (count($unitNames) >= 3) {
+                    break;
+                }
+                if (! in_array($unit->name, $unitNames)) {
+                    $unitNames[] = $unit->name;
+                }
+            }
+        }
+
+        $unit1 = $unitNames[0] ?? '';
+        $unit2 = $unitNames[1] ?? '';
+        $unit3 = $unitNames[2] ?? '';
+
+        $productType = DB::table('product_type')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))
+            ->orderBy('id')->value('type');
+
+        $tax = DB::table('tax')->whereNull('deleted')->where('tax_type', 'Output')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))
+            ->orderBy('id')->value('tax_name');
+
+        $vendor = DB::table('vendor')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))
+            ->orderBy('id')->value('nama_vendor');
+
+        $headers = [
+            'code',
+            'name',
+            'product_type',
+            'model_number',
+            'remarks',
+            'sku_name',
+            'category',
+            'sub_brand',
+            'tax_sale',
+            'type_tax',
+            'type_retur',
+            'principal',
+            'vendor',
+            'is_stock',
+            'purchase_price',
+            'unit_1',
+            'konversi_1',
+            'harga_retail_1',
+            'unit_2',
+            'konversi_2',
+            'harga_retail_2',
+            'unit_3',
+            'konversi_3',
+            'harga_retail_3',
+        ];
+
+        $rows = [
+            [
+                '',
+                'CONTOH PRODUK KONVERSI 3 SATUAN',
+                $productType,
+                'SAMPLE-001',
+                'CONTOH PRODUK KONVERSI BERTINGKAT',
+                'CONTOH KONVERSI',
+                'CONTOH',
+                '',
+                $tax,
+                'include',
+                'NON RETUR',
+                $vendor,
+                $vendor,
+                '1',
+                '96000',
+                $unit1,
+                '1',
+                '1000',
+                $unit2,
+                '12',
+                '12000',
+                $unit3,
+                '10',
+                '120000',
+            ],
+        ];
+
+        return response()->streamDownload(function () use ($headers, $rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, $headers);
+            foreach ($rows as $row) {
+                fputcsv($out, $row);
+            }
+            fclose($out);
+        }, 'Sample_Import_Product.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function submitImportMaster(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => [
+                'required',
+                'file',
+                function ($attribute, $value, $fail) {
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    if (! in_array($ext, ['csv', 'xlsx', 'xls'])) {
+                        $fail('File harus berformat CSV, XLSX, atau XLS.');
+                    }
+                },
+            ],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'is_valid' => false,
+                'message' => 'File tidak valid',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $import = new ProductImport();
+        Excel::import($import, $request->file('file'));
+
+        $rows = collect($import->rows ?? [])
+            ->map(fn($row) => $row->toArray())
+            ->filter(fn($row) => collect($row)->filter(fn($value) => trim((string) $value) !== '')->isNotEmpty())
+            ->values()
+            ->all();
+
+        $result = ['is_valid' => false, 'message' => 'Error', 'total' => count($rows)];
+
+        if (empty($rows)) {
+            $result['message'] = 'Data import kosong';
+            return response()->json($result);
+        }
+
+        $companyId = $this->resolveCompanyId();
+        $userId = session('user_id');
+        $imported = 0;
+        $failed = 0;
+        $errors = [];
+
+        DB::beginTransaction();
+        try {
+            foreach ($rows as $index => $row) {
+                $line = $index + 2;
+                try {
+                    $name = trim((string) ($row['name'] ?? ''));
+                    if ($name === '') {
+                        throw new \Exception('name wajib diisi');
+                    }
+
+                    $typeValue = trim((string) ($row['product_type'] ?? ''));
+                    $productType = $this->resolveProductTypeId($typeValue, $companyId);
+                    if ($productType === null) {
+                        throw new \Exception('Product type tidak ditemukan: ' . $typeValue);
+                    }
+
+                    $code = trim((string) ($row['code'] ?? ''));
+                    if ($code === '') {
+                        $code = generateCodeProduct($companyId);
+                    } else {
+                        $exists = Product::when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId))
+                            ->where('code', $code)
+                            ->whereNull('deleted')
+                            ->exists();
+                        if ($exists) {
+                            throw new \Exception('Code product sudah digunakan: ' . $code);
+                        }
+                    }
+
+                    $taxValue = trim((string) ($row['tax_sale'] ?? ''));
+                    $taxSale = null;
+                    if ($taxValue !== '') {
+                        $taxSale = $this->resolveTaxId($taxValue, $companyId);
+                        if ($taxSale === null) {
+                            throw new \Exception('Tax jual tidak ditemukan: ' . $taxValue);
+                        }
+                    }
+
+                    $principalValue = trim((string) ($row['principal'] ?? ''));
+                    $principal = $this->resolveVendorId($principalValue, $companyId);
+                    if ($principalValue !== '' && $principal === null) {
+                        throw new \Exception('Principal tidak ditemukan: ' . $principalValue);
+                    }
+
+                    $vendorValue = trim((string) ($row['vendor'] ?? ''));
+                    $vendor = $this->resolveVendorId($vendorValue, $companyId);
+                    if ($vendorValue !== '' && $vendor === null) {
+                        throw new \Exception('Vendor tidak ditemukan: ' . $vendorValue);
+                    }
+
+                    $levels = [];
+                    $cumulative = 1;
+                    for ($i = 1; $i <= 5; $i++) {
+                        $unitValue = trim((string) ($row['unit_' . $i] ?? ''));
+                        if ($unitValue === '') {
+                            break;
+                        }
+
+                        $unitId = $this->resolveUnitId($unitValue, $companyId);
+                        if ($unitId === null) {
+                            throw new \Exception('Unit tidak ditemukan: ' . $unitValue);
+                        }
+
+                        $conversion = 1;
+                        if ($i > 1) {
+                            $conversion = $this->toNumber($row['konversi_' . $i] ?? null);
+                            if ($conversion === null || $conversion <= 0) {
+                                throw new \Exception('konversi_' . $i . ' wajib diisi dan lebih dari 0');
+                            }
+                            $cumulative *= $conversion;
+                        }
+
+                        $levels[] = [
+                            'unit' => $unitId,
+                            'conversion' => $conversion,
+                            'cumulative' => $cumulative,
+                            'price' => $this->toNumber($row['harga_retail_' . $i] ?? null),
+                        ];
+                    }
+
+                    if (empty($levels)) {
+                        throw new \Exception('unit_1 wajib diisi');
+                    }
+
+                    $purchasePrice = $this->toNumber($row['purchase_price'] ?? null);
+
+                    $product = new Product();
+                    $product->code = $code;
+                    $product->name = $name;
+                    $product->product_type = $productType;
+                    $product->unit = $levels[0]['unit'];
+                    $product->model_number = trim((string) ($row['model_number'] ?? ''));
+                    $product->remarks = trim((string) ($row['remarks'] ?? ''));
+                    $product->sku_name = trim((string) ($row['sku_name'] ?? ''));
+                    $product->category = trim((string) ($row['category'] ?? ''));
+                    $product->sub_brand = trim((string) ($row['sub_brand'] ?? ''));
+                    $product->tax_sale = $taxSale;
+                    $product->type_tax = trim((string) ($row['type_tax'] ?? '')) ?: 'include';
+                    $product->type_retur = trim((string) ($row['type_retur'] ?? '')) ?: 'NON RETUR';
+                    $product->principal = $principal;
+                    $product->vendor = $vendor;
+                    $product->is_stock = (string) ($row['is_stock'] ?? '1') === '0' ? 0 : 1;
+                    $product->purchase_price = $purchasePrice;
+                    $product->creator = $userId;
+                    setCompanyId($product, $companyId);
+                    $product->save();
+
+                    $lastLevel = count($levels) - 1;
+                    $lastProductUomId = null;
+                    foreach ($levels as $idx => $level) {
+                        $productUom = new ProductUom();
+                        setCompanyId($productUom, $companyId);
+                        $productUom->product = $product->id;
+                        $productUom->unit_dasar = $idx === 0 ? $level['unit'] : $levels[$idx - 1]['unit'];
+                        $productUom->unit_tujuan = $level['unit'];
+                        $productUom->nilai_konversi = $idx === 0 ? 1 : $level['conversion'];
+                        $productUom->nilai_konversi_terkecil = $idx === 0 ? 1 : $level['cumulative'];
+                        $productUom->level = $idx + 1;
+                        $productUom->state = $idx === $lastLevel
+                            ? 'large'
+                            : ($idx === 0 ? 'small' : null);
+                        $productUom->save();
+
+                        if ($idx === $lastLevel) {
+                            $lastProductUomId = $productUom->id;
+                        }
+                    }
+
+                    if ($purchasePrice !== null) {
+                        $productCost = new ProductUomCost();
+                        setCompanyId($productCost, $companyId);
+                        $productCost->product = $product->id;
+                        $productCost->unit_id = $levels[$lastLevel]['unit'];
+                        $productCost->cost = $purchasePrice;
+                        $productCost->vendor = $vendor;
+                        $productCost->date_start = date('Y-m-d');
+                        $productCost->is_active = 1;
+                        $productCost->product_uom = $lastProductUomId;
+                        if (Schema::hasColumn('product_uom_cost', 'warehouse')) {
+                            $productCost->warehouse = 1;
+                        }
+                        $productCost->save();
+                    }
+
+                    $retailPriceListId = 2;
+                    foreach ($levels as $level) {
+                        if ($level['price'] === null) {
+                            continue;
+                        }
+
+                        $productUomPrice = new ProductUomPrice();
+                        setCompanyId($productUomPrice, $companyId);
+                        $productUomPrice->product = $product->id;
+                        $productUomPrice->unit = $level['unit'];
+                        $productUomPrice->price_list = $retailPriceListId;
+                        $productUomPrice->price = $level['price'];
+                        $productUomPrice->date_start = date('Y-m-d');
+                        $productUomPrice->min_qty = 1;
+                        $productUomPrice->max_qty = 99999;
+                        $productUomPrice->type = 'RETAIL';
+                        $productUomPrice->channel = 'RETAIL UMUM';
+                        $productUomPrice->sub_channel = 'RT-RETAIL UMUM';
+                        $productUomPrice->type_transaction = 'qty';
+                        $productUomPrice->save();
+                    }
+
+                    $imported++;
+                } catch (\Throwable $th) {
+                    $failed++;
+                    $errors[] = 'Baris ' . $line . ': ' . $th->getMessage();
+                }
+            }
+
+            if ($failed > 0) {
+                DB::rollBack();
+                $result['message'] = 'Import gagal. ' . $errors[0];
+                $result['errors'] = $errors;
+                $result['imported'] = 0;
+                $result['failed'] = $failed;
+
+                return response()->json($result);
+            }
+
+            DB::commit();
+            $result['is_valid'] = true;
+            $result['message'] = 'Success ' . $imported . ' Imported dan Failed Imported 0';
+            $result['imported'] = $imported;
+            $result['failed'] = 0;
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            $result['message'] = 'Error ' . $th->getMessage();
+        }
+
+        return response()->json($result);
+    }
+
+    private function resolveUnitId($value, $companyId)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('unit')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId));
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value);
+            } else {
+                $q->whereRaw('LOWER(name) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('name', 'LIKE', '%' . $value . '%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function resolveProductTypeId($value, $companyId)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('product_type')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId));
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value);
+            } else {
+                $q->whereRaw('LOWER(type) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('type', 'LIKE', '%' . $value . '%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function resolveTaxId($value, $companyId)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('tax')->whereNull('deleted')->where('tax_type', 'Output')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId));
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value);
+            } else {
+                $q->whereRaw('LOWER(tax_name) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('tax_name', 'LIKE', '%' . $value . '%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function resolveVendorId($value, $companyId)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $query = DB::table('vendor')->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId));
+
+        $data = (clone $query)->where(function ($q) use ($value) {
+            if (is_numeric($value)) {
+                $q->where('id', $value);
+            } else {
+                $q->whereRaw('LOWER(nama_vendor) = ?', [strtolower($value)]);
+            }
+        })->first();
+
+        if (! $data) {
+            $data = $query->where('nama_vendor', 'LIKE', '%' . $value . '%')->first();
+        }
+
+        return $data->id ?? null;
+    }
+
+    private function toNumber($value)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        return (float) str_replace(['.', ','], '', $value);
     }
 }

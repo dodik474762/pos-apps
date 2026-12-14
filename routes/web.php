@@ -204,6 +204,8 @@ Route::get('master/product/add', [ProductController::class, 'add']);
 Route::get('master/product/ubah', [ProductController::class, 'ubah']);
 Route::get('master/product/detail', [ProductController::class, 'detail']);
 Route::get('master/product/import', [ProductController::class, 'import']);
+Route::get('master/product/import_master', [ProductController::class, 'importMaster']);
+Route::get('master/product/download_sample', [ProductController::class, 'downloadSampleMaster']);
 Route::get('master/product/updateProduct', [ProductController::class, 'updateProduct']);
 
 Route::get('master/product_type', [ProductTypeController::class, 'index']);
@@ -517,6 +519,7 @@ Route::post('api/master/product/updatePrice', [MasterProductController::class, '
 Route::post('api/master/product/updateHargaRetail', [MasterProductController::class, 'updateHargaRetail']);
 Route::post('api/master/product/submit_import', [MasterProductController::class, 'submit_import']);
 Route::post('api/master/product/submit_import_customer', [MasterProductController::class, 'submit_import_customer']);
+Route::post('api/master/product/submit_import_master', [MasterProductController::class, 'submitImportMaster']);
 Route::post('api/master/product/delete', [MasterProductController::class, 'delete']);
 Route::post('api/master/product/confirmDelete', [MasterProductController::class, 'confirmDelete']);
 Route::post('api/master/product/addItemLevel', [MasterProductController::class, 'addItemLevel']);
