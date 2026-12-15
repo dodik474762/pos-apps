@@ -337,6 +337,8 @@ class StockCardClosingController extends Controller
             ['do_qty' => 'SUM(dod.qty * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1))']
         );
 
+        $doCancel = $this->canceledDoRows($dateStart, $dateEnd, $companyId, $principal, $whCode);
+
         $salesReturn = $this->dailyQuery(
             DB::table('sales_return_detail as srd')
                 ->join('sales_return as sr', function ($join) {
@@ -391,11 +393,12 @@ class StockCardClosingController extends Controller
                 ->whereDate('pah.created_at', '<=', $dateEnd),
             'pah.created_at',
             // pakai pad.qty, sama dengan mapAdjustments()
-            ['adjust_qty' => 'SUM(COALESCE(pad.qty, 0) * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1))']
+            ['adjust_qty' => 'SUM(COALESCE(pad.qty, 0) * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1))', 'has_adjustment' => '1']
         );
 
         $union = $gr->unionAll($invoice)
             ->unionAll($deliveryOrder)
+            ->unionAll($doCancel)
             ->unionAll($salesReturn)
             ->unionAll($adjustment);
 
@@ -413,13 +416,40 @@ class StockCardClosingController extends Controller
                 DB::raw('SUM(m.gr_qty) as gr_qty'),
                 DB::raw('SUM(m.invoice_qty) as invoice_qty'),
                 DB::raw('SUM(m.do_qty) as do_qty'),
+                DB::raw('SUM(m.do_cancel_qty) as do_cancel_qty'),
                 DB::raw('SUM(m.return_qty) as return_qty'),
-                DB::raw('SUM(m.adjust_qty) as adjust_qty')
+                DB::raw('SUM(m.adjust_qty) as adjust_qty'),
+                DB::raw('SUM(m.has_adjustment) as has_adjustment')
             )
             ->groupBy('m.product_id', 'm.item_code', 'm.product_name', 'm.vendor_code', 'm.vendor_name', 'm.principal_code', 'm.principal_name', 'm.trans_date')
             ->orderBy('m.item_code')
             ->orderBy('m.trans_date')
             ->get();
+    }
+
+    private function canceledDoRows(string $dateStart, string $dateEnd, $companyId, $principal, string $whCode = '1')
+    {
+        return $this->dailyQuery(
+            DB::table('delivery_order_detail as dod')
+                ->join('delivery_order_header as doh', function ($join) {
+                    $join->on('doh.id', '=', 'dod.do_id')->whereNotNull('doh.deleted');
+                })
+                ->join('product as p', 'p.id', '=', 'dod.product_id')
+                ->leftJoin('vendor as v', 'v.id', '=', 'p.principal')
+                ->leftJoin('vendor as vd', 'vd.id', '=', 'p.vendor')
+                ->join('product_uom as pu', function ($join) {
+                    $join->on('pu.product', '=', 'dod.product_id')
+                        ->on('pu.unit_tujuan', '=', 'dod.uom')
+                        ->whereNull('pu.deleted');
+                })
+                ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('dod.company_id', $companyId))
+                ->when($principal !== '', fn($q) => $q->where('p.principal', $principal))
+                ->where($this->whScope('doh.warehouse_id', $whCode))
+                ->whereDate('doh.deleted', '>=', $dateStart)
+                ->whereDate('doh.deleted', '<=', $dateEnd),
+            'doh.deleted',
+            ['do_cancel_qty' => 'SUM(dod.qty * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1))']
+        );
     }
 
     private function invoiceRows(string $dateStart, string $dateEnd, $companyId, $principal, string $whCode = '1')
@@ -498,7 +528,7 @@ class StockCardClosingController extends Controller
                     COALESCE(vd.code, p.code) as vendor_code, COALESCE(vd.nama_vendor, p.name) as vendor_name,
                     COALESCE(v.code, p.code) as principal_code, COALESCE(v.nama_vendor, p.name) as principal_name,
                     ? as trans_date,
-                    0 as gr_qty, 0 as invoice_qty, 0 as do_qty, 0 as return_qty, 0 as adjust_qty", [$dateEnd])
+                    0 as gr_qty, 0 as invoice_qty, 0 as do_qty, 0 as do_cancel_qty, 0 as return_qty, 0 as adjust_qty, 0 as has_adjustment", [$dateEnd])
                 ->get();
 
             foreach ($rows as $row) {
@@ -714,10 +744,32 @@ class StockCardClosingController extends Controller
                 COALESCE(v.code, p.code) as principal_code, COALESCE(v.nama_vendor, p.name) as principal_name,
                 DATE(sc.trans_date) as trans_date,
                 SUM(sc.qty_in) as gr_qty, 0 as invoice_qty, SUM(sc.qty_out) as do_qty,
-                SUM(sc.qty_return_in) as return_qty, SUM(sc.qty_adjust) as adjust_qty")
+                0 as do_cancel_qty, SUM(sc.qty_return_in) as return_qty, SUM(sc.qty_adjust) as adjust_qty,
+                0 as has_adjustment")
             ->orderBy('p.code')
             ->orderByRaw('DATE(sc.trans_date)')
             ->get();
+
+        $cancelRows = $this->canceledDoRows($dateStart, $dateEnd, $companyId, $principal, $whCode)->get();
+        $rowKeys = $rows->keyBy(fn($row) => $row->item_code . '|' . $row->trans_date);
+        foreach ($cancelRows as $cancelRow) {
+            $key = $cancelRow->item_code . '|' . $cancelRow->trans_date;
+            if ($rowKeys->has($key)) {
+                $row = $rowKeys->get($key);
+                $row->do_cancel_qty = (float) $row->do_cancel_qty + (float) $cancelRow->do_cancel_qty;
+            } else {
+                $rows->push($cancelRow);
+            }
+        }
+
+        $adjustMarkers = $this->adjustmentMarkers($dateStart, $dateEnd, $companyId, $principal, $whCode);
+        $closedRowsByKey = $rows->keyBy(fn($row) => $row->item_code . '|' . $row->trans_date);
+        foreach ($adjustMarkers as $marker) {
+            $key = $marker->item_code . '|' . $marker->trans_date;
+            if ($closedRowsByKey->has($key)) {
+                $closedRowsByKey->get($key)->has_adjustment = 1;
+            }
+        }
 
         $invoices = $this->invoiceRows($dateStart, $dateEnd, $companyId, $principal, $whCode)
             ->get()
@@ -729,6 +781,25 @@ class StockCardClosingController extends Controller
         }
 
         return $rows;
+    }
+
+    private function adjustmentMarkers(string $dateStart, string $dateEnd, $companyId, $principal, string $whCode = '1')
+    {
+        return DB::table('product_adjustment_stock_dtl as pad')
+            ->join('product_adjustment_stock_header as pah', function ($join) {
+                $join->on('pah.id', '=', 'pad.header_id')->whereNull('pah.deleted');
+            })
+            ->join('product as p', 'p.id', '=', 'pad.product')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('pad.company_id', $companyId))
+            ->when($principal !== '', fn($q) => $q->where('p.principal', $principal))
+            ->where($this->whScope('pah.warehouse', $whCode))
+            ->whereNull('pad.deleted')
+            ->whereDate('pah.created_at', '>=', $dateStart)
+            ->whereDate('pah.created_at', '<=', $dateEnd)
+            ->groupBy('p.code')
+            ->groupByRaw('DATE(pah.created_at)')
+            ->selectRaw('p.code as item_code, DATE(pah.created_at) as trans_date, 1 as has_adjustment')
+            ->get();
     }
 
     private function dailyQuery($query, string $dateColumn, array $quantities)
@@ -744,8 +815,10 @@ class StockCardClosingController extends Controller
             'gr_qty' => '0',
             'invoice_qty' => '0',
             'do_qty' => '0',
+            'do_cancel_qty' => '0',
             'return_qty' => '0',
             'adjust_qty' => '0',
+            'has_adjustment' => '0',
         ], $quantities);
 
         $select = 'p.id as product_id, p.code as item_code, p.name as product_name, '
@@ -763,6 +836,7 @@ class StockCardClosingController extends Controller
 
     /**
      * Saldo akhir = Saldo awal + Good Receipt - Delivery Order + Return + Adjustment.
+     * DO Cancel hanya penanda, tidak mempengaruhi saldo.
      * Invoice hanya informasi, tidak mengubah saldo (stok keluar tercatat di Delivery Order).
      * Rumus sama untuk tanggal yang sudah maupun belum di-closing.
      * Saldo awal baris pertama = saldo akhir terakhir sebelum date_start;
@@ -785,11 +859,15 @@ class StockCardClosingController extends Controller
             foreach ($itemRows as $row) {
                 $row['opening_balance'] = round($running, 4);
 
-                $running = $running
-                    + (float) $row['gr_qty']
-                    - (float) $row['do_qty']
-                    + (float) $row['return_qty']
-                    + (float) $row['adjust_qty'];
+                $adjustQty = (float) $row['adjust_qty'];
+                if (!empty($row['has_adjustment']) || abs($adjustQty) > 0.0001) {
+                    $running = $adjustQty;
+                } else {
+                    $running = $running
+                        + (float) $row['gr_qty']
+                        - (float) $row['do_qty']
+                        + (float) $row['return_qty'];
+                }
 
                 $row['closing_balance'] = round($running, 4);
                 $row['trans_date_display'] = Carbon::parse($row['trans_date'])->format('d-m-y');
@@ -823,6 +901,8 @@ class StockCardClosingController extends Controller
             14 => 'adjust_qty',
             15 => 'trans_date',
             16 => 'closing_balance',
+            17 => 'do_cancel_qty',
+            18 => 'trans_date',
         ];
 
         $key = $keys[$column] ?? 'item_code';

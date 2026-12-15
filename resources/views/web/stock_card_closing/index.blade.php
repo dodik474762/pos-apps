@@ -131,6 +131,8 @@
                                                     <th>Adjustment</th>
                                                     <th>Tanggal Adjustment</th>
                                                     <th>Saldo Akhir</th>
+                                                    <th>DO Cancel</th>
+                                                    <th>Tanggal DO Cancel</th>
                                                 </tr>
                                             </thead>
                                             <tbody class="list">
@@ -197,6 +199,8 @@
                                                     <th>Adjustment</th>
                                                     <th>Tanggal Adjustment</th>
                                                     <th>Saldo Akhir</th>
+                                                    <th>DO Cancel</th>
+                                                    <th>Tanggal DO Cancel</th>
                                                 </tr>
                                             </thead>
                                             <tbody class="list">

@@ -173,9 +173,9 @@ let StockCardClosing = {
         });
     },
 
-    dateCell: (row, qty) => {
+    dateCell: (row, qty, forceShow = false) => {
         let value = parseFloat(qty ?? 0);
-        if (isNaN(value) || value === 0) {
+        if (!forceShow && (isNaN(value) || value === 0)) {
             return "-";
         }
 
@@ -296,12 +296,26 @@ let StockCardClosing = {
                 {
                     data: "adjust_qty",
                     render: (data, type, row) =>
-                        StockCardClosing.dateCell(row, row.adjust_qty),
+                        StockCardClosing.dateCell(
+                            row,
+                            row.adjust_qty,
+                            Number(row.has_adjustment) > 0,
+                        ),
                 },
                 {
                     data: "closing_balance",
                     className: "text-end",
                     render: (data) => `<strong>${StockCardClosing.number(data)}</strong>`,
+                },
+                {
+                    data: "do_cancel_qty",
+                    className: "text-end",
+                    render: (data) => StockCardClosing.number(data),
+                },
+                {
+                    data: "do_cancel_qty",
+                    render: (data, type, row) =>
+                        StockCardClosing.dateCell(row, row.do_cancel_qty),
                 },
             ],
         });
@@ -424,12 +438,26 @@ let StockCardClosing = {
                 {
                     data: "adjust_qty",
                     render: (data, type, row) =>
-                        StockCardClosing.dateCell(row, row.adjust_qty),
+                        StockCardClosing.dateCell(
+                            row,
+                            row.adjust_qty,
+                            Number(row.has_adjustment) > 0,
+                        ),
                 },
                 {
                     data: "closing_balance",
                     className: "text-end",
                     render: (data) => `<strong>${StockCardClosing.number(data)}</strong>`,
+                },
+                {
+                    data: "do_cancel_qty",
+                    className: "text-end",
+                    render: (data) => StockCardClosing.number(data),
+                },
+                {
+                    data: "do_cancel_qty",
+                    render: (data, type, row) =>
+                        StockCardClosing.dateCell(row, row.do_cancel_qty),
                 },
             ],
         });
