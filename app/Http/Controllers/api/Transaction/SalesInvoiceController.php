@@ -592,11 +592,11 @@ class SalesInvoiceController extends Controller
         $company_id = session('id_company');
         $result = ['is_valid' => false];
 
-        if ($message = ClosingDateValidationService::validate($data['invoice_date'] ?? null, $company_id)) {
-            $result['message'] = $message;
+        // if ($message = ClosingDateValidationService::validate($data['invoice_date'] ?? null, $company_id)) {
+        //     $result['message'] = $message;
 
-            return response()->json($result);
-        }
+        //     return response()->json($result);
+        // }
 
         // PRD (Kontrol Koreksi): ambil kondisi invoice sebelum perubahan bila invoice
         // sudah memiliki DO/PL, sekaligus batasi aksi koreksi ke role berwenang.

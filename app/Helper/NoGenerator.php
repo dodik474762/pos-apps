@@ -1423,7 +1423,7 @@ function getLargestUnit($productId, $fromUnitId, $qty = 1, $company_id = null)
     ];
 }
 
-function stockUpdate($reference_id = 0, $warehouse = 0, $product = 0, $baseUnit = 0, $convertedQty = 0, $value = [], $type = '', $move_type = '', $company_id = null)
+function stockUpdate($reference_id = 0, $warehouse = 0, $product = 0, $baseUnit = 0, $convertedQty = 0, $value = [], $type = '', $move_type = '', $company_id = null, $allowNegative = false)
 {
     if ($company_id === null) {
         $company_id = session('id_company');
@@ -1450,6 +1450,15 @@ function stockUpdate($reference_id = 0, $warehouse = 0, $product = 0, $baseUnit 
         ->where('warehouse', $warehouseId)
         ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
         ->first();
+
+    // Guard stok minus: hanya untuk transaksi yang mengurangi stok
+    if ($type !== 'add' && ! $allowNegative) {
+        $available = (float) ($stock->qty ?? 0);
+        if ($available < (float) $convertedQty) {
+            $productName = DB::table('product')->where('id', $product)->value('name');
+            throw new \Exception("Stok {$productName} tidak cukup. Tersedia {$available}, diminta {$convertedQty}.");
+        }
+    }
 
     $sell_price     = 0;
     $purchase_price = 0;
