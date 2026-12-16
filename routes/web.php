@@ -920,6 +920,7 @@ Route::post('api/report/report_sales_order/getData', [ApiReportSalesOrderControl
 
 Route::post('api/report/report_penerimaan_uang/getData', [ApiReportPenerimaanUangController::class, 'getData']);
 Route::post('api/report/report_penerimaan/getData', [ApiReportPenerimaanController::class, 'getData']);
+Route::post('api/report/report_penerimaan/getHistory', [ApiReportPenerimaanController::class, 'getHistory']);
 
 Route::post('api/report/report_promo/getData', [ApiReportPromoController::class, 'getData']);
 Route::post('api/report/report_promo/getDataHistory', [ApiReportPromoController::class, 'getDataHistory']);

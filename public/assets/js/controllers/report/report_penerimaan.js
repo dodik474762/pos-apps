@@ -24,6 +24,7 @@ let ReportPenerimaan = {
 
     filter: () => {
         ReportPenerimaan.getData();
+        ReportPenerimaan.getHistory();
     },
 
     getData: async () => {
@@ -180,6 +181,109 @@ let ReportPenerimaan = {
 
         $(".dataTables_length select").addClass("form-select form-select-sm");
     },
+
+    getHistory: async () => {
+        let tableData = $("table#table-history");
+
+        tableData.DataTable({
+            processing: true,
+            serverSide: true,
+            ordering: true,
+            autoWidth: false,
+            destroy: true,
+            fixedHeader: true,
+            order: [[0, "asc"]],
+            aLengthMenu: [
+                [25, 50, 100],
+                [25, 50, 100],
+            ],
+            lengthChange: !1,
+            language: {
+                paginate: {
+                    previous: "<i class='mdi mdi-chevron-left'>",
+                    next: "<i class='mdi mdi-chevron-right'>",
+                },
+            },
+            drawCallback: function () {
+                $(".dataTables_paginate > .pagination").addClass(
+                    "pagination-rounded",
+                );
+            },
+            ajax: {
+                url: url.base_url(ReportPenerimaan.moduleApi()) + `getHistory`,
+                type: "POST",
+                headers: {
+                    "X-CSRF-TOKEN": ReportPenerimaan.csrf_token(),
+                },
+                data: function (d) {
+                    d.start_date = $("#filter-start-date").val();
+                    d.end_date = $("#filter-end-date").val();
+                    d.principal = $("#filter-principal").val();
+                },
+            },
+            deferRender: true,
+            dom: "Bftrip",
+            buttons: [
+                {
+                    extend: "excel",
+                    filename: "HistoryPenerimaanVsPenjualan",
+                    action: newexportaction,
+                },
+            ],
+            columns: [
+                {
+                    data: "product_code",
+                    title: "Kode Produk",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "product_principal_code",
+                    title: "Kode Produk Principal",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "product_name",
+                    title: "Produk",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "vendor",
+                    title: "Vendor",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "principal",
+                    title: "Principal",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "unit_name",
+                    title: "Satuan",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "qty_received",
+                    title: "Qty Penerimaan",
+                    className: "text-end",
+                    render: (data) => ReportPenerimaan.formatNumber(data),
+                },
+                {
+                    data: "qty_sold",
+                    title: "Qty Penjualan",
+                    className: "text-end",
+                    render: (data) => ReportPenerimaan.formatNumber(data),
+                },
+                {
+                    data: "qty_difference",
+                    title: "Selisih",
+                    className: "text-end",
+                    render: (data) => ReportPenerimaan.formatNumber(data),
+                },
+            ],
+        });
+
+        $(".dataTables_length select").addClass("form-select form-select-sm");
+    },
 };
 
 function newexportaction(e, dt, button, config) {
@@ -261,4 +365,5 @@ function newexportaction(e, dt, button, config) {
 
 $(function () {
     ReportPenerimaan.getData();
+    ReportPenerimaan.getHistory();
 });
