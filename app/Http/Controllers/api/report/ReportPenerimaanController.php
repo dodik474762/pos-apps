@@ -61,6 +61,9 @@ class ReportPenerimaanController extends Controller
                 DB::raw('COALESCE(u_gr.name, grd.unit_name, CAST(grd.unit AS CHAR)) as gr_unit'),
                 'vd.nama_vendor as vendor',
                 'prin.nama_vendor as principal',
+                'grh.reference_number',
+                'grh.files_path',
+                'grh.files_name',
             ])
             ->whereNull('grd.deleted')
             ->where('grh.status', '<>', 'cancelled')
@@ -91,7 +94,10 @@ class ReportPenerimaanController extends Controller
                     ->orWhere('u_gr.name', 'LIKE', '%'.$keyword.'%')
                     ->orWhere('grd.unit_name', 'LIKE', '%'.$keyword.'%')
                     ->orWhere('vd.nama_vendor', 'LIKE', '%'.$keyword.'%')
-                    ->orWhere('prin.nama_vendor', 'LIKE', '%'.$keyword.'%');
+                    ->orWhere('prin.nama_vendor', 'LIKE', '%'.$keyword.'%')
+                    ->orWhere('grh.reference_number', 'LIKE', '%'.$keyword.'%')
+                    ->orWhere('grh.files_path', 'LIKE', '%'.$keyword.'%')
+                    ->orWhere('grh.files_name', 'LIKE', '%'.$keyword.'%');
             });
         }
 
@@ -148,6 +154,12 @@ class ReportPenerimaanController extends Controller
                 break;
             case '15':
                 $datadb->orderBy('principal', $dir);
+                break;
+            case '16':
+                $datadb->orderBy('grh.reference_number', $dir);
+                break;
+            case '17':
+                $datadb->orderBy('grh.files_name', $dir);
                 break;
             default:
                 $datadb->orderBy('grh.received_date', 'desc')

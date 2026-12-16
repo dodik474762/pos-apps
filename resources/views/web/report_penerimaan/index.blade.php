@@ -114,6 +114,8 @@
                                                     <th>Unit</th>
                                                     <th>Vendor</th>
                                                     <th>Principal</th>
+                                                    <th>Ref Number / DO Number</th>
+                                                    <th>File</th>
                                                 </tr>
                                             </thead>
                                             <tbody class="list">

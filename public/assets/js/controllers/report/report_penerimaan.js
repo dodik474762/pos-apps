@@ -157,6 +157,24 @@ let ReportPenerimaan = {
                     title: "Principal",
                     render: (data) => data ?? "-",
                 },
+                {
+                    data: "reference_number",
+                    title: "Ref Number / DO Number",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "files_name",
+                    title: "File",
+                    render: (data, type, row) => {
+                        if (!row.files_path && !row.files_name) {
+                            return "-";
+                        }
+                        const name = row.files_name ?? row.files_path;
+                        return row.files_path
+                            ? `<a href="${row.files_path}" target="_blank">${name}</a>`
+                            : name;
+                    },
+                },
             ],
         });
 
