@@ -23,7 +23,7 @@
     <div class="col-lg-12">
         <div class="card">
             <div class="card-body">
-                <form onsubmit="GoodReceipt.submit(this, event)">
+                <form onsubmit="GoodReceipt.submit(this, event)" enctype="multipart/form-data">
                     <div class="row">
                         <!-- Kolom Kiri -->
                         <div class="col-lg-6">
@@ -63,6 +63,13 @@
                                     data_id="{{ isset($data->vendor) ? $data->vendor : '' }}"
                                     value="{{ isset($data->nama_vendor) ? $data->nama_vendor : '' }}">
                             </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Reference Number</label>
+                                <input type="text" id="reference_number" class="form-control"
+                                    placeholder="Reference Number"
+                                    value="{{ isset($data->reference_number) ? $data->reference_number : '' }}">
+                            </div>
                         </div>
 
                         <!-- Kolom Kanan -->
@@ -83,6 +90,16 @@
                             <div class="mb-3">
                                 <label class="form-label">Keterangan</label>
                                 <textarea id="remarks" class="form-control" placeholder="Catatan (opsional)">{{ isset($data->remarks) ? $data->remarks : '' }}</textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Upload File</label>
+                                <input type="file" id="files" name="files" class="form-control">
+                                @if (isset($data->files_name) && !empty($data->files_name))
+                                    <small class="d-block mt-1">
+                                        <a href="{{ url($data->files_path) }}" target="_blank">{{ $data->files_name }}</a>
+                                    </small>
+                                @endif
                             </div>
                         </div>
                     </div>

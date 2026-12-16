@@ -65,6 +65,7 @@ let GoodReceipt = {
             vendor: $("#vendor").attr('data_id'),
             purchase_order: $("#purchase_order").val(),
             remarks: $("#remarks").val(),
+            reference_number: $("#reference_number").val(),
             received_by: $("#received_by").val(),
             total_qty: $("#total-qty").text(),
             items: GoodReceipt.getPostItem(),
@@ -78,10 +79,31 @@ let GoodReceipt = {
         let form = $(elm).closest("div.row");
         if (validation.runWithElement(form)) {
             let params = GoodReceipt.getPostInput();
+            let formData = new FormData();
+            Object.keys(params).forEach((key) => {
+                if (key === "items") {
+                    params.items.forEach((item, index) => {
+                        Object.keys(item).forEach((field) => {
+                            formData.append(
+                                `items[${index}][${field}]`,
+                                item[field] ?? ""
+                            );
+                        });
+                    });
+                } else {
+                    formData.append(key, params[key] ?? "");
+                }
+            });
+            let filesInput = $("#files")[0];
+            if (filesInput && filesInput.files.length > 0) {
+                formData.append("files", filesInput.files[0]);
+            }
             $.ajax({
                 type: "POST",
                 dataType: "json",
-                data: params,
+                data: formData,
+                processData: false,
+                contentType: false,
                 url: url.base_url(GoodReceipt.moduleApi()) + "submit",
                 headers: {
                     "X-CSRF-TOKEN": GoodReceipt.csrf_token(),

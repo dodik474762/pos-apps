@@ -15,6 +15,7 @@ use App\Services\Accounting\GoodReceiptJournalService;
 use App\Services\Accounting\JournalValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 
 class GoodReceiptController extends Controller
 {
@@ -149,12 +150,24 @@ class GoodReceiptController extends Controller
             $roles->received_date = $data['received_date'];
             $roles->purchase_order = $data['purchase_order'];
             $roles->remarks = $data['remarks'];
+            $roles->reference_number = $data['reference_number'] ?? null;
             $roles->vendor = $data['vendor'];
             $roles->received_by = $data['received_by'];
             $roles->status = 'open';
             $roles->warehouse = '1';
             $roles->total_qty = $data['total_qty'];
             $roles->currency = $currency->id;
+            if ($request->hasFile('files')) {
+                $file = $request->file('files');
+                $dir = 'berkas/document/good_receipt/'.date('Y').'/'.date('m');
+                if (! File::isDirectory(public_path($dir))) {
+                    File::makeDirectory(public_path($dir), 0777, true, true);
+                }
+                $fileName = 'gr_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+                $file->move(public_path($dir), $fileName);
+                $roles->files_path = '/'.$dir.'/'.$fileName;
+                $roles->files_name = $file->getClientOriginalName();
+            }
             $roles->save();
             $hdrId = $roles->id;
             $gr_number = $roles->gr_number;
