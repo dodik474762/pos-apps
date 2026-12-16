@@ -1,5 +1,6 @@
 let elmChoose;
 let itemsChoose = [];
+let grReferenceDetails = [];
 let PurchaseReturn = {
     module: () => {
         return "transaksi/purchase-return";
@@ -760,6 +761,8 @@ let PurchaseReturn = {
 
         // Reset total return display
         $("#total-return-display").text("0.00");
+        grReferenceDetails = [];
+        PurchaseReturn.toggleGrButton();
 
         // Jika supplier sudah dipilih, langsung load referensi sesuai tipe baru
         const supplierId = $("#vendor").val();
@@ -817,6 +820,7 @@ let PurchaseReturn = {
         const referenceId = $(el).val();
         const returnType = $("#return_type").val();
         if (!referenceId) {
+            grReferenceDetails = [];
             $("#detail-body").html("");
             $("#total-return-display").text("0.00");
             return;
@@ -834,6 +838,16 @@ let PurchaseReturn = {
             },
             success: function (res) {
                 message.closeLoading();
+
+                if (returnType === "FROM_GR") {
+                    grReferenceDetails = res;
+                    $("#detail-body").html("");
+                    $("#total-return-display").text("0.00");
+                    $("#total_amount").val("0.00");
+                    PurchaseReturn.showGrItemModal(res);
+                    return;
+                }
+
                 let html = "";
                 let total = 0;
 
@@ -894,9 +908,258 @@ let PurchaseReturn = {
             },
         });
     },
+
+    escapeHtml: (value) => {
+        return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+        }[ch]));
+    },
+
+    formatQty: (value) => {
+        const num = parseFloat(value) || 0;
+        if (!isFinite(num)) {
+            return "0";
+        }
+        const formatted = num.toFixed(4).replace(/\.?0+$/, "");
+        return formatted === "" ? "0" : formatted;
+    },
+
+    toggleGrButton: () => {
+        if ($("#return_type").val() === "FROM_GR") {
+            $("#btn-pilih-item-gr").show();
+        } else {
+            $("#btn-pilih-item-gr").hide();
+        }
+    },
+
+    openGrItemModal: () => {
+        if (!grReferenceDetails || grReferenceDetails.length === 0) {
+            const referenceId = $("#reference_id").val();
+            if (!referenceId) {
+                message.sweetError("Informasi", "Pilih Goods Receipt terlebih dahulu.");
+                return;
+            }
+            PurchaseReturn.loadReferenceDetail($("#reference_id"));
+            return;
+        }
+        PurchaseReturn.showGrItemModal(grReferenceDetails);
+    },
+
+    showGrItemModal: (details) => {
+        let html = "";
+        (details || []).forEach((row) => {
+            const qtyReceived = parseFloat(row.qty) || 0;
+            const qtyReturned = parseFloat(row.qty_returned) || 0;
+            const remaining = Math.max(qtyReceived - qtyReturned, 0);
+            const units = Array.isArray(row.units) && row.units.length > 0
+                ? row.units
+                : [{ unit_id: row.unit, unit_name: row.unit_name, factor: 1 }];
+            const grUnitId = parseInt(row.unit, 10);
+            const grUnit = units.find((unit) => parseInt(unit.unit_id, 10) === grUnitId);
+            const grFactor = parseFloat(row.gr_factor) || parseFloat(grUnit?.factor) || 1;
+            const unitPrice = parseFloat(row.unit_price) || 0;
+            const disabled = remaining <= 0;
+            const itemName = PurchaseReturn.escapeHtml(row.item_name);
+            const unitName = PurchaseReturn.escapeHtml(row.unit_name);
+
+            const options = units.map((unit) => {
+                const unitId = parseInt(unit.unit_id, 10);
+                const factor = parseFloat(unit.factor) || 1;
+                return `<option value="${unitId}" data-factor="${factor}" ${unitId === grUnitId ? "selected" : ""}>${PurchaseReturn.escapeHtml(unit.unit_name)}</option>`;
+            }).join("");
+
+            html += `
+            <tr class="gr-item-row"
+                data-gr-detail-id="${row.gr_detail_id}"
+                data-item-id="${row.item_id}"
+                data-item-name="${itemName}"
+                data-gr-unit="${grUnitId}"
+                data-gr-unit-name="${unitName}"
+                data-gr-factor="${grFactor}"
+                data-remaining="${remaining}"
+                data-unit-price="${unitPrice}">
+                <td class="text-center">
+                    <input type="checkbox" class="form-check-input gr-item-check" ${disabled ? "disabled" : ""} onchange="PurchaseReturn.toggleGrRow(this)">
+                </td>
+                <td>
+                    ${itemName}
+                    ${disabled ? '<br><small class="text-danger">Sudah diretur penuh</small>' : ""}
+                </td>
+                <td class="text-end">${PurchaseReturn.formatQty(qtyReceived)} ${unitName}</td>
+                <td class="text-end">${PurchaseReturn.formatQty(remaining)} ${unitName}</td>
+                <td>
+                    <select class="form-select form-select-sm gr-item-unit" disabled onchange="PurchaseReturn.updateGrRow(this)">
+                        ${options}
+                    </select>
+                </td>
+                <td>
+                    <input type="number" class="form-control form-control-sm text-end gr-item-qty" min="0" step="any" value="0" disabled oninput="PurchaseReturn.updateGrRow(this)">
+                </td>
+                <td class="text-end gr-item-converted">0 ${unitName}</td>
+                <td class="text-end">${unitPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            </tr>`;
+        });
+
+        $("#gr-item-modal-body").html(html);
+        $("#gr-check-all").prop("checked", false);
+        PurchaseReturn.updateGrModalTotal();
+
+        const modalEl = document.getElementById("modal-gr-items");
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    },
+
+    toggleGrRow: (elm) => {
+        const tr = $(elm).closest("tr");
+        const checked = $(elm).is(":checked");
+
+        tr.find(".gr-item-unit, .gr-item-qty").prop("disabled", !checked);
+        if (!checked) {
+            tr.find(".gr-item-qty").val(0);
+        } else {
+            const qtyInput = tr.find(".gr-item-qty");
+            if (!(parseFloat(qtyInput.val()) > 0)) {
+                qtyInput.val("");
+            }
+        }
+
+        PurchaseReturn.updateGrRow(elm);
+    },
+
+    updateGrRow: (elm) => {
+        const tr = $(elm).closest("tr");
+        const selectedUnit = tr.find(".gr-item-unit option:selected");
+        const factor = parseFloat(selectedUnit.data("factor")) || 1;
+        const grFactor = parseFloat(tr.attr("data-gr-factor")) || 1;
+        const remaining = parseFloat(tr.attr("data-remaining")) || 0;
+        const grUnitName = tr.attr("data-gr-unit-name");
+        const qty = parseFloat(tr.find(".gr-item-qty").val()) || 0;
+        const converted = qty * factor / grFactor;
+        const maxInSelectedUnit = remaining * grFactor / factor;
+        const qtyInput = tr.find(".gr-item-qty");
+
+        qtyInput.attr("max", maxInSelectedUnit);
+        qtyInput.toggleClass("is-invalid", qty > 0 && converted > remaining + 0.00001);
+        tr.find(".gr-item-converted").text(`${PurchaseReturn.formatQty(converted)} ${grUnitName}`);
+
+        PurchaseReturn.updateGrModalTotal();
+    },
+
+    updateGrModalTotal: () => {
+        let total = 0;
+
+        $("#gr-item-modal-body tr.gr-item-row").each(function () {
+            const tr = $(this);
+            if (!tr.find(".gr-item-check").is(":checked")) {
+                return;
+            }
+
+            const selectedUnit = tr.find(".gr-item-unit option:selected");
+            const factor = parseFloat(selectedUnit.data("factor")) || 1;
+            const grFactor = parseFloat(tr.attr("data-gr-factor")) || 1;
+            const qty = parseFloat(tr.find(".gr-item-qty").val()) || 0;
+            const converted = qty * factor / grFactor;
+            const unitPrice = parseFloat(tr.attr("data-unit-price")) || 0;
+
+            total += converted * unitPrice;
+        });
+
+        $("#gr-modal-total").text(
+            total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        );
+    },
+
+    confirmGrItems: () => {
+        const selected = [];
+        let errorMessage = "";
+
+        $("#gr-item-modal-body tr.gr-item-row").each(function () {
+            const tr = $(this);
+            if (!tr.find(".gr-item-check").is(":checked")) {
+                return;
+            }
+
+            const itemName = tr.attr("data-item-name");
+            const qty = parseFloat(tr.find(".gr-item-qty").val()) || 0;
+            if (qty <= 0) {
+                errorMessage = `Qty return untuk ${itemName} harus lebih dari 0.`;
+                return false;
+            }
+
+            const selectedUnit = tr.find(".gr-item-unit option:selected");
+            const factor = parseFloat(selectedUnit.data("factor")) || 1;
+            const grFactor = parseFloat(tr.attr("data-gr-factor")) || 1;
+            const remaining = parseFloat(tr.attr("data-remaining")) || 0;
+            const converted = qty * factor / grFactor;
+            const grUnitName = tr.attr("data-gr-unit-name");
+
+            if (converted > remaining + 0.00001) {
+                errorMessage = `Qty return untuk ${itemName} melebihi sisa return (${PurchaseReturn.formatQty(remaining)} ${grUnitName}).`;
+                return false;
+            }
+
+            selected.push({
+                gr_detail_id: tr.attr("data-gr-detail-id"),
+                item_id: tr.attr("data-item-id"),
+                item_name: itemName,
+                qty: converted,
+                unit: parseInt(tr.attr("data-gr-unit"), 10),
+                unit_name: grUnitName,
+                unit_price: parseFloat(tr.attr("data-unit-price")) || 0,
+            });
+        });
+
+        if (errorMessage) {
+            message.sweetError("Informasi", errorMessage);
+            return;
+        }
+
+        if (selected.length === 0) {
+            message.sweetError("Informasi", "Pilih minimal satu item yang akan diretur.");
+            return;
+        }
+
+        let html = "";
+        selected.forEach((row) => {
+            const qty = parseFloat(row.qty.toFixed(4));
+            const lineTotal = qty * row.unit_price;
+
+            html += `
+            <tr class="input" data_id="${row.item_id}" id_detail="">
+                <td><input type="text" class="form-control" value="${PurchaseReturn.escapeHtml(row.item_name)}" disabled></td>
+                <td><input type="number" class="form-control" id="qty" value="${PurchaseReturn.formatQty(qty)}" onkeyup="PurchaseReturn.calcRow(this)"></td>
+                <td><input type="text" data_id="${row.unit}" id="unit" class="form-control" value="${PurchaseReturn.escapeHtml(row.unit_name)}" disabled></td>
+                <td><input disabled type="number" class="form-control" id="unit_price" value="${row.unit_price.toFixed(2)}" onkeyup="PurchaseReturn.calcRow(this)"></td>
+                <td><input type="number" class="form-control" id="total_price" value="${lineTotal.toFixed(2)}" disabled></td>
+                <td><input type="text" class="form-control" id="reason_detail" placeholder="Reason"></td>
+                <td><input type="text" class="form-control" id="reference_detail" value="${row.gr_detail_id}" disabled></td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-danger" onclick="PurchaseReturn.removeRow(this)">
+                        <i class="bx bx-trash-alt"></i>
+                    </button>
+                </td>
+            </tr>`;
+        });
+
+        $("#detail-body").html(html);
+        PurchaseReturn.hitungSummaryAll();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("modal-gr-items")).hide();
+    },
 };
 
 $(function () {
     PurchaseReturn.setSelect2();
     PurchaseReturn.getData();
+    PurchaseReturn.toggleGrButton();
+
+    $("#gr-check-all").on("change", function () {
+        const checked = $(this).is(":checked");
+        $("#gr-item-modal-body .gr-item-row .gr-item-check:not(:disabled)").each(function () {
+            $(this).prop("checked", checked);
+            PurchaseReturn.toggleGrRow(this);
+        });
+    });
 });

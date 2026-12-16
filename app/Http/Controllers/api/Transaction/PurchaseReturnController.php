@@ -583,6 +583,55 @@ class PurchaseReturnController extends Controller
                     DB::raw('COALESCE(prd.total_qty_returned, 0) as qty_returned')
                 )
                 ->get();
+
+            $productIds = $details->pluck('item_id')->unique()->values();
+            $uomMap = [];
+            if ($productIds->isNotEmpty()) {
+                $uoms = DB::table('product_uom as pu')
+                    ->join('unit as u', 'u.id', '=', 'pu.unit_tujuan')
+                    ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('pu.company_id', $company_id))
+                    ->whereIn('pu.product', $productIds)
+                    ->whereNull('pu.deleted')
+                    ->select(
+                        'pu.product',
+                        'pu.unit_tujuan as unit_id',
+                        'u.name as unit_name',
+                        'pu.nilai_konversi_terkecil as factor'
+                    )
+                    ->orderBy('pu.level')
+                    ->get();
+
+                foreach ($uoms as $uom) {
+                    $uomMap[$uom->product][$uom->unit_id] = [
+                        'unit_id' => (int) $uom->unit_id,
+                        'unit_name' => $uom->unit_name,
+                        'factor' => (float) ($uom->factor > 0 ? $uom->factor : 1),
+                    ];
+                }
+            }
+
+            foreach ($details as $row) {
+                $units = array_values($uomMap[$row->item_id] ?? []);
+                $grUnitId = (int) $row->unit;
+
+                if (! collect($units)->contains(fn ($unit) => $unit['unit_id'] === $grUnitId)) {
+                    $units[] = [
+                        'unit_id' => $grUnitId,
+                        'unit_name' => $row->unit_name,
+                        'factor' => 1,
+                    ];
+                }
+
+                $row->units = $units;
+                $grFactor = 1;
+                foreach ($units as $unit) {
+                    if ($unit['unit_id'] === $grUnitId) {
+                        $grFactor = $unit['factor'];
+                        break;
+                    }
+                }
+                $row->gr_factor = $grFactor;
+            }
         } elseif ($type === 'FROM_INVOICE') {
             $subReturn = DB::table('purchase_return_detail')
                 ->select('reference_detail_id', DB::raw('SUM(qty) as total_qty_returned'))
