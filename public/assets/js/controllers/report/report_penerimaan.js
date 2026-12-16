@@ -62,6 +62,7 @@ let ReportPenerimaan = {
                 data: function (d) {
                     d.start_date = $("#filter-start-date").val();
                     d.end_date = $("#filter-end-date").val();
+                    d.principal = $("#filter-principal").val();
                 },
             },
             deferRender: true,
@@ -144,6 +145,16 @@ let ReportPenerimaan = {
                 {
                     data: "gr_unit",
                     title: "Unit",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "vendor",
+                    title: "Vendor",
+                    render: (data) => data ?? "-",
+                },
+                {
+                    data: "principal",
+                    title: "Principal",
                     render: (data) => data ?? "-",
                 },
             ],

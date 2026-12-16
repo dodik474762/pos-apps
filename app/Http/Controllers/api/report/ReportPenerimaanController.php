@@ -21,6 +21,11 @@ class ReportPenerimaanController extends Controller
         $start_date = $_POST['start_date'] ?? date('Y-m-01');
         $end_date = $_POST['end_date'] ?? date('Y-m-d');
         $company_id = session('id_company');
+        $principal = $_POST['principal'] ?? '';
+        $session_vendor_id = session('vendor_id');
+        if (! empty($session_vendor_id)) {
+            $principal = $session_vendor_id;
+        }
 
         $datadb = DB::table('goods_receipt_detail as grd')
             ->join('goods_receipt_header as grh', function ($q) {
@@ -36,6 +41,8 @@ class ReportPenerimaanController extends Controller
             ->leftJoin('product as p_gr', 'p_gr.id', 'grd.product')
             ->leftJoin('unit as u_po', 'u_po.id', 'pod.unit')
             ->leftJoin('unit as u_gr', 'u_gr.id', 'grd.unit')
+            ->leftJoin('vendor as prin', 'prin.id', 'p_po.principal')
+            ->leftJoin('vendor as vd', 'vd.id', 'p_po.vendor')
             ->select([
                 'grd.id as detail_id',
                 'po.code as po_number',
@@ -52,11 +59,14 @@ class ReportPenerimaanController extends Controller
                 'p_gr.name as gr_product_name',
                 'grd.qty_received as gr_qty',
                 DB::raw('COALESCE(u_gr.name, grd.unit_name, CAST(grd.unit AS CHAR)) as gr_unit'),
+                'vd.nama_vendor as vendor',
+                'prin.nama_vendor as principal',
             ])
             ->whereNull('grd.deleted')
             ->where('grh.status', '<>', 'cancelled')
             ->where('po.status', '<>', 'cancelled')
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('grd.company_id', $company_id))
+            ->when($principal !== '', fn ($q) => $q->where('p_po.principal', $principal))
             ->whereDate('grh.received_date', '>=', $start_date)
             ->whereDate('grh.received_date', '<=', $end_date);
 
@@ -79,7 +89,9 @@ class ReportPenerimaanController extends Controller
                     ->orWhere('p_gr.model_number', 'LIKE', '%'.$keyword.'%')
                     ->orWhere('grd.qty_received', 'LIKE', '%'.$keyword.'%')
                     ->orWhere('u_gr.name', 'LIKE', '%'.$keyword.'%')
-                    ->orWhere('grd.unit_name', 'LIKE', '%'.$keyword.'%');
+                    ->orWhere('grd.unit_name', 'LIKE', '%'.$keyword.'%')
+                    ->orWhere('vd.nama_vendor', 'LIKE', '%'.$keyword.'%')
+                    ->orWhere('prin.nama_vendor', 'LIKE', '%'.$keyword.'%');
             });
         }
 
@@ -130,6 +142,12 @@ class ReportPenerimaanController extends Controller
                 break;
             case '13':
                 $datadb->orderBy('gr_unit', $dir);
+                break;
+            case '14':
+                $datadb->orderBy('vendor', $dir);
+                break;
+            case '15':
+                $datadb->orderBy('principal', $dir);
                 break;
             default:
                 $datadb->orderBy('grh.received_date', 'desc')
