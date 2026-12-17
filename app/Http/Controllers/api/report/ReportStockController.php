@@ -99,7 +99,8 @@ class ReportStockController extends Controller
                 DB::raw('SUM(u.qty) as qty'),
             ]);
 
-        $datadb = DB::table('product_stock_move as m')
+        $datadb = DB::query()
+            ->fromSub($this->movementLedgerSubquery($tanggal, $company_id), 'm')
             ->select([
                 'm.product',
                 'm.warehouse',
@@ -141,11 +142,11 @@ class ReportStockController extends Controller
                 / NULLIF(pu_large.nilai_konversi_terkecil, 0))
             as stok_tersedia'),
 
-                DB::raw('SUM(CASE WHEN DATE(m.created_at) BETWEEN "' . $tiga_bulan_lalu . '" AND "' . $tanggal . '" THEN m.qty_in ELSE 0 END)
+                DB::raw('MAX(m.masuk_3bln)
                 / NULLIF(pu_large.nilai_konversi_terkecil, 0)
             as masuk_3bln'),
 
-                DB::raw('SUM(CASE WHEN DATE(m.created_at) BETWEEN "' . $tiga_bulan_lalu . '" AND "' . $tanggal . '" THEN m.qty_out ELSE 0 END)
+                DB::raw('MAX(m.keluar_3bln)
                 / NULLIF(pu_large.nilai_konversi_terkecil, 0)
             as keluar_3bln'),
 
@@ -258,7 +259,6 @@ class ReportStockController extends Controller
                     ->whereDate('m.created_at', '<=', $tanggal);
             })
             // ->whereRaw('CAST(m.created_at as date) > ? ', ['2026-07-31'])
-            ->where('m.id', '>', '18013')
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
             ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
                 $sub->select('id')->from('product')->where('vendor', $principal);
@@ -365,7 +365,8 @@ class ReportStockController extends Controller
             $principal = $session_vendor_id;
         }
 
-        $datadb = ProductStockMove::from('product_stock_move as m')
+        $datadb = ProductStockMove::query()
+            ->fromSub($this->movementLedgerSubquery($tanggal, $company_id), 'm')
             ->select([
                 'm.product',
                 'm.warehouse',
@@ -430,7 +431,6 @@ class ReportStockController extends Controller
             })
             ->join('unit as u_small', 'u_small.id', 'pu_small.unit_tujuan')
 
-            ->where('m.id', '>', '18013')
             ->where(function ($q) use ($tanggal) {
                 return $q
                     ->whereDate('m.created_at', '>', '2026-07-31')
@@ -980,10 +980,10 @@ class ReportStockController extends Controller
         // ============================================================
         // QUERY RINGAN untuk recordsTotal — tanpa join uom/unit, tanpa subquery price
         // ============================================================
-        $data['recordsTotal'] = DB::table('product_stock_move as m')
+        $data['recordsTotal'] = DB::query()
+            ->fromSub($this->movementLedgerSubquery($tanggal, $company_id), 'm')
             ->where('m.created_at', '>', $tanggalMulai)
             ->where('m.created_at', '<=', $tanggalAkhir)
-            ->where('m.id', '>', '18013')
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
             ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
                 $sub->select('id')->from('product')->where('vendor', $principal);
@@ -994,13 +994,13 @@ class ReportStockController extends Controller
         // ============================================================
         // QUERY RINGAN untuk recordsFiltered — cuma join yang dipakai search (product, warehouse, vendor)
         // ============================================================
-        $filteredCountQuery = DB::table('product_stock_move as m')
+        $filteredCountQuery = DB::query()
+            ->fromSub($this->movementLedgerSubquery($tanggal, $company_id), 'm')
             ->join('product as p', 'p.id', 'm.product')
             ->join('warehouse as w', 'w.id', 'm.warehouse')
             ->leftJoin('vendor as v', 'p.vendor', 'v.id')
             ->where('m.created_at', '>', $tanggalMulai)
             ->where('m.created_at', '<=', $tanggalAkhir)
-            ->where('m.id', '>', '18013')
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
             ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
                 $sub->select('id')->from('product')->where('vendor', $principal);
@@ -1023,7 +1023,8 @@ class ReportStockController extends Controller
         // ============================================================
         // QUERY UTAMA (yang berat, dengan semua join+subquery) — HANYA dijalankan sekali, untuk data yang ditampilkan
         // ============================================================
-        $baseQuery = ProductStockMove::from('product_stock_move as m')
+        $baseQuery = ProductStockMove::query()
+            ->fromSub($this->movementLedgerSubquery($tanggal, $company_id), 'm')
             ->select([
                 'm.product',
                 'm.warehouse',
@@ -1105,7 +1106,6 @@ class ReportStockController extends Controller
 
             ->where('m.created_at', '>', $tanggalMulai)
             ->where('m.created_at', '<=', $tanggalAkhir)
-            ->where('m.id', '>', '18013')
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
             ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
                 $sub->select('id')->from('product')->where('vendor', $principal);
@@ -1301,4 +1301,180 @@ class ReportStockController extends Controller
 
         return json_encode($data);
     }
+    /**
+     * Ledger mutasi stok dari tabel transaksi (Good Receipt, Delivery Order,
+     * Sales Return, Adjustment) + saldo awal stock_cards, disamakan dengan
+     * proses pengambilan data History Transaksi pada Stock Card Closing.
+     */
+    private function movementLedgerSubquery(string $tanggal, $company_id)
+    {
+        $cutoffStart = '2026-08-01';
+        $hasCompany = $company_id !== null && $company_id !== '';
+
+        $latestDates = DB::table('stock_cards')
+            ->select('item_code', 'wh_code', DB::raw('MAX(trans_date) as max_date'))
+            ->whereDate('trans_date', '<', $cutoffStart)
+            ->when($hasCompany, fn ($q) => $q->where('company_id', $company_id))
+            ->groupBy('item_code', 'wh_code');
+
+        $latestIds = DB::table('stock_cards as sc2')
+            ->joinSub($latestDates, 'ld', function ($join) {
+                $join->on('ld.item_code', '=', 'sc2.item_code')
+                    ->on('ld.wh_code', '=', 'sc2.wh_code')
+                    ->on('ld.max_date', '=', 'sc2.trans_date');
+            })
+            ->when($hasCompany, fn ($q) => $q->where('sc2.company_id', $company_id))
+            ->groupBy('sc2.item_code', 'sc2.wh_code')
+            ->select('sc2.item_code', 'sc2.wh_code', DB::raw('MAX(sc2.id) as id'));
+
+        $opening = DB::table('stock_cards as sc')
+            ->joinSub($latestIds, 'li', function ($join) {
+                $join->on('li.id', '=', 'sc.id');
+            })
+            ->join('product as p', function ($join) {
+                $join->on('p.code', '=', 'sc.item_code')
+                    ->on('p.company_id', '=', 'sc.company_id')
+                    ->whereNull('p.deleted');
+            })
+            ->when($hasCompany, fn ($q) => $q->where('sc.company_id', $company_id))
+            ->selectRaw("p.id as product, CAST(sc.wh_code AS UNSIGNED) as warehouse,
+                COALESCE((SELECT pu.unit_tujuan FROM product_uom pu
+                    WHERE pu.product = p.id AND pu.state = 'small' AND pu.deleted IS NULL
+                    ORDER BY pu.id LIMIT 1), p.unit) as unit,
+                'opening_balance' as move_type, ? as created_at,
+                sc.closing_balance as qty_in, 0 as qty_out, sc.company_id as company_id", [$cutoffStart]);
+
+        $gr = DB::table('goods_receipt_detail as grd')
+            ->join('goods_receipt_header as gr', function ($join) {
+                $join->on('gr.id', '=', 'grd.goods_receipt_header')->whereNull('gr.deleted');
+            })
+            ->join('product_uom as pu', function ($join) {
+                $join->on('pu.product', '=', 'grd.product')
+                    ->on('pu.unit_tujuan', '=', 'grd.unit')
+                    ->whereNull('pu.deleted');
+            })
+            ->when($hasCompany, fn ($q) => $q->where('grd.company_id', $company_id))
+            ->whereNull('grd.deleted')
+            ->where('gr.status', '<>', 'cancelled')
+            ->whereDate('gr.received_date', '>=', $cutoffStart)
+            ->whereDate('gr.received_date', '<=', $tanggal)
+            ->selectRaw("grd.product as product, gr.warehouse as warehouse, grd.unit as unit,
+                'good_receipt' as move_type, gr.received_date as created_at,
+                grd.qty_received * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1) as qty_in,
+                0 as qty_out, grd.company_id as company_id");
+
+        $deliveryOrder = DB::table('delivery_order_detail as dod')
+            ->join('delivery_order_header as doh', function ($join) {
+                $join->on('doh.id', '=', 'dod.do_id')->whereNull('doh.deleted');
+            })
+            ->join('product_uom as pu', function ($join) {
+                $join->on('pu.product', '=', 'dod.product_id')
+                    ->on('pu.unit_tujuan', '=', 'dod.uom')
+                    ->whereNull('pu.deleted');
+            })
+            ->when($hasCompany, fn ($q) => $q->where('dod.company_id', $company_id))
+            ->whereNull('dod.deleted')
+            ->where('doh.status', '<>', 'CANCELED')
+            ->whereDate('doh.do_date', '>=', $cutoffStart)
+            ->whereDate('doh.do_date', '<=', $tanggal)
+            ->selectRaw("dod.product_id as product, doh.warehouse_id as warehouse, dod.uom as unit,
+                'delivery_order' as move_type, doh.do_date as created_at,
+                0 as qty_in,
+                dod.qty * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1) as qty_out,
+                dod.company_id as company_id");
+
+        $salesReturn = DB::table('sales_return_detail as srd')
+            ->join('sales_return as sr', function ($join) {
+                $join->on('sr.id', '=', 'srd.return_id')->whereNull('sr.deleted');
+            })
+            ->leftJoin('sales_invoice_detail as sid', function ($join) {
+                $join->on('sid.id', '=', 'srd.invoice_detail_id')->whereNull('sid.deleted');
+            })
+            ->leftJoin('sales_invoice_header as sih', function ($join) {
+                $join->on('sih.id', '=', 'sid.invoice_id')->whereNull('sih.deleted');
+            })
+            ->leftJoin('sales_order_details as sod', function ($join) {
+                $join->on('sod.id', '=', 'sid.so_detail_id')->whereNull('sod.deleted');
+            })
+            ->join('product_uom as pu', function ($join) {
+                $join->on('pu.product', '=', 'srd.product_id')
+                    ->on('pu.unit_tujuan', '=', 'sod.unit')
+                    ->whereNull('pu.deleted');
+            })
+            ->when($hasCompany, fn ($q) => $q->where('srd.company_id', $company_id))
+            ->whereNull('srd.deleted')
+            ->where('sr.status', '<>', 'CANCELLED')
+            ->whereDate('sr.return_date', '>=', $cutoffStart)
+            ->whereDate('sr.return_date', '<=', $tanggal)
+            ->selectRaw("srd.product_id as product, sih.warehouse_id as warehouse, sod.unit as unit,
+                'sales_return' as move_type, sr.return_date as created_at,
+                srd.qty_return * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1) as qty_in,
+                0 as qty_out, srd.company_id as company_id");
+
+        $adjustment = DB::table('product_adjustment_stock_dtl as pad')
+            ->join('product_adjustment_stock_header as pah', function ($join) {
+                $join->on('pah.id', '=', 'pad.header_id')->whereNull('pah.deleted');
+            })
+            ->join('product_uom as pu', function ($join) {
+                $join->on('pu.product', '=', 'pad.product')
+                    ->on('pu.unit_tujuan', '=', 'pad.unit')
+                    ->whereNull('pu.deleted');
+            })
+            ->when($hasCompany, fn ($q) => $q->where('pad.company_id', $company_id))
+            ->whereNull('pad.deleted')
+            ->whereDate('pah.created_at', '>=', $cutoffStart)
+            ->whereDate('pah.created_at', '<=', $tanggal)
+            ->selectRaw("pad.product as product, pah.warehouse as warehouse, pad.unit as unit,
+                'adjustment stock' as move_type, pah.created_at as created_at,
+                COALESCE(pad.qty, 0) * COALESCE(NULLIF(pu.nilai_konversi_terkecil, 0), 1) as qty_in,
+                0 as qty_out, pad.company_id as company_id");
+
+        $union = $opening->unionAll($gr)
+            ->unionAll($deliveryOrder)
+            ->unionAll($salesReturn)
+            ->unionAll($adjustment);
+
+        $tigaBulanLalu = date('Y-m-d', strtotime('-3 months', strtotime($tanggal)));
+
+        $daily = DB::query()
+            ->fromSub($union, 'x')
+            ->selectRaw("x.product, x.warehouse, DATE(x.created_at) as trans_date, x.company_id,
+                MAX(x.unit) as unit, GROUP_CONCAT(DISTINCT x.move_type) as move_type,
+                SUM(CASE WHEN x.move_type = 'adjustment stock' THEN 0 ELSE x.qty_in END) as qty_in,
+                SUM(x.qty_out) as qty_out,
+                SUM(CASE WHEN x.move_type = 'adjustment stock' THEN x.qty_in ELSE 0 END) as adjust_qty,
+                SUM(CASE WHEN x.move_type = 'adjustment stock' THEN 1 ELSE 0 END) as has_adjustment")
+            ->whereDate('x.created_at', '>=', $cutoffStart)
+            ->whereDate('x.created_at', '<=', $tanggal)
+            ->groupByRaw('x.product, x.warehouse, DATE(x.created_at), x.company_id');
+
+        $withLastAdjustment = DB::query()
+            ->fromSub($daily, 'dd')
+            ->selectRaw("dd.product, dd.warehouse, dd.trans_date, dd.company_id, dd.unit, dd.move_type,
+                dd.qty_in, dd.qty_out, dd.adjust_qty, dd.has_adjustment,
+                MAX(CASE WHEN dd.has_adjustment > 0 THEN dd.trans_date END)
+                    OVER (PARTITION BY dd.product, dd.warehouse, dd.company_id) as last_adjust_date");
+
+        $summary = DB::query()
+            ->fromSub($withLastAdjustment, 'w')
+            ->selectRaw("w.product, w.warehouse, w.company_id, MAX(w.unit) as unit,
+                MAX(w.move_type) as move_type, MAX(w.trans_date) as created_at,
+                SUM(CASE
+                    WHEN w.last_adjust_date IS NOT NULL AND w.trans_date = w.last_adjust_date THEN w.adjust_qty
+                    WHEN w.last_adjust_date IS NOT NULL AND w.trans_date > w.last_adjust_date THEN w.qty_in - w.qty_out
+                    WHEN w.last_adjust_date IS NULL THEN w.qty_in - w.qty_out
+                    ELSE 0 END) as stok_balance,
+                SUM(w.qty_out) as total_out,
+                SUM(CASE WHEN w.trans_date >= ? THEN w.qty_in ELSE 0 END) as masuk_3bln,
+                SUM(CASE WHEN w.trans_date >= ? THEN w.qty_out ELSE 0 END) as keluar_3bln", [$tigaBulanLalu, $tigaBulanLalu])
+            ->groupByRaw('w.product, w.warehouse, w.company_id');
+
+        return DB::query()
+            ->fromSub($summary, 's')
+            ->selectRaw('s.product, s.warehouse, s.unit, s.move_type, s.created_at,
+                s.stok_balance + s.total_out as qty_in,
+                s.total_out as qty_out,
+                s.company_id, s.masuk_3bln, s.keluar_3bln');
+    }
+
 }
