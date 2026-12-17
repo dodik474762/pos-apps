@@ -28,6 +28,8 @@
                 <th>BULAN</th>
                 <th>TAHUN</th>
                 <th>NOMOR INVOICE</th>
+                <th>NOMOR PL</th>
+                <th>NOMOR DO</th>
                 <th>QTYSOLD</th>
                 <th>KARTON</th>
                 <th>RENTENG</th>

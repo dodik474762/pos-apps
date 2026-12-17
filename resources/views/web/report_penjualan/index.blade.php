@@ -168,6 +168,8 @@
                                                     <th>PRINCIPAL</th>
                                                     <th>VENDOR</th>
                                                     <th>NOMOR INVOICE</th>
+                                                    <th>NOMOR PL</th>
+                                                    <th>NOMOR DO</th>
                                                     <th>TANGGAL INVOICE</th>
                                                     <th>KATEGORI</th>
                                                     <th>BRAND</th>
