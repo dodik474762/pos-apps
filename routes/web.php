@@ -35,6 +35,7 @@ use App\Http\Controllers\api\master\WorkingHourController as MasterWorkingHourCo
 use App\Http\Controllers\api\report\ReportDeliveryController as ApiReportDeliveryController;
 use App\Http\Controllers\api\report\ReportPenerimaanUangController as ApiReportPenerimaanUangController;
 use App\Http\Controllers\api\report\ReportPenerimaanController as ApiReportPenerimaanController;
+use App\Http\Controllers\api\report\ReportProductController as ApiReportProductController;
 use App\Http\Controllers\api\report\ReportSalesOrderController as ApiReportSalesOrderController;
 use App\Http\Controllers\api\report\ReportPromoController as ApiReportPromoController;
 use App\Http\Controllers\api\report\ReportStockCustomerController as ApiReportStockCustomerController;
@@ -139,6 +140,7 @@ use App\Http\Controllers\web\Transaction\SessionsController;
 use App\Http\Controllers\web\Transaction\VendorBillController;
 use App\Http\Controllers\web\Transaction\ProductAdjustmentStockController;
 use App\Http\Controllers\web\report\ReportStockController;
+use App\Http\Controllers\web\report\ReportProductController;
 use App\Http\Controllers\web\report\ReportVisitController;
 use App\Http\Controllers\web\report\InventoryValuationController;
 use App\Http\Controllers\web\report\StockCardClosingController;
@@ -432,6 +434,7 @@ Route::get('report/stock-card-closing', [StockCardClosingController::class, 'ind
 Route::get('report/inventory-valuation', [InventoryValuationController::class, 'index'])->name('inventory-valuation');;
 
 Route::get('report/report_stock', [ReportStockController::class, 'index']);
+Route::get('report/report_product', [ReportProductController::class, 'index']);
 Route::get('report/report_delivery', [ReportDeliveryController::class, 'index']);
 Route::get('report/report_sales_order', [ReportSalesOrderController::class, 'index']);
 Route::get('report/report_penerimaan_uang', [ReportPenerimaanUangController::class, 'index']);
@@ -920,6 +923,7 @@ Route::post('api/report/report_sales_order/getData', [ApiReportSalesOrderControl
 
 Route::post('api/report/report_penerimaan_uang/getData', [ApiReportPenerimaanUangController::class, 'getData']);
 Route::post('api/report/report_penerimaan/getData', [ApiReportPenerimaanController::class, 'getData']);
+Route::post('api/report/report_product/getData', [ApiReportProductController::class, 'getData']);
 Route::post('api/report/report_penerimaan/getHistory', [ApiReportPenerimaanController::class, 'getHistory']);
 
 Route::post('api/report/report_promo/getData', [ApiReportPromoController::class, 'getData']);
