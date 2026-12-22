@@ -192,6 +192,8 @@
                                                         </select>
                                                     </td>
                                                     <td class="text-center">
+                                                        <input type="checkbox" class="check-customer me-1"
+                                                            title="Checklist untuk Tukar F2-1 / F2-2">
                                                         @if (!empty($item->id))
                                                             <button type="button" class="btn btn-sm btn-warning me-1"
                                                                 onclick="SalesPlan.showEditCustomer(this)">Edit</button>
@@ -244,6 +246,8 @@
                                                     </select>
                                                 </td>
                                                 <td class="text-center">
+                                                    <input type="checkbox" class="check-customer me-1"
+                                                        title="Checklist untuk Tukar F2-1 / F2-2">
                                                     <button type="button" class="btn btn-sm btn-danger"
                                                         onclick="SalesPlan.removeRow(this)">Delete</button>
                                                 </td>

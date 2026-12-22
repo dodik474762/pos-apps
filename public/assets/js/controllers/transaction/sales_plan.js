@@ -838,12 +838,23 @@ let SalesPlan = {
             rows = $("table#table-items tbody tr.input").toArray();
         }
 
+        // Jika ada baris yang dichecklist, hanya baris itu yang ditukar
+        const onlyChecked = rows.some((elm) => {
+            const $row = $(elm);
+            return (
+                $row.hasClass("input") &&
+                !$row.hasClass("remove") &&
+                $row.find("input.check-customer").is(":checked")
+            );
+        });
+
         let swapped = 0;
 
         rows.forEach((elm) => {
             const $row = $(elm);
             if (!$row.hasClass("input")) return;
             if ($row.hasClass("remove")) return;
+            if (onlyChecked && !$row.find("input.check-customer").is(":checked")) return;
 
             const $visitType = $row.find("select#visit_type");
             const value = $visitType.val();
@@ -1096,6 +1107,7 @@ let SalesPlan = {
         const $newRow = $lastRow.clone();
         $newRow.removeClass("remove d-none freegood");
         $newRow.attr("data_id", row.id || "");
+        $newRow.find("input.check-customer").prop("checked", false);
         $newRow.find("td:first").text(row.customer_code || "");
 
         const $customer = $newRow.find("#customer_id");
