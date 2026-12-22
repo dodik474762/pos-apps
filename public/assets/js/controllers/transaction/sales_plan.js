@@ -868,12 +868,17 @@ let SalesPlan = {
         }
     },
 
+    _editingDetailId: null,
+
     showAddCustomer: () => {
         const headerId = $("#id").val();
         if (!headerId) {
             message.sweetError("Informasi", "Simpan Sales Plan terlebih dahulu");
             return;
         }
+
+        SalesPlan._editingDetailId = null;
+        $("#modal-add-customer-title").text("Tambah Customer");
 
         SalesPlan.initAddCustomerSelect();
 
@@ -885,6 +890,53 @@ let SalesPlan = {
         $("#add_visit_type").prop("selectedIndex", 0);
         $("#add_visit_mon, #add_visit_tue, #add_visit_wed, #add_visit_thu, #add_visit_fri, #add_visit_sat, #add_visit_sun")
             .prop("checked", false);
+
+        $("#btn-show-add-customer").trigger("click");
+    },
+
+    showEditCustomer: (elm) => {
+        const $row = $(elm).closest("tr");
+        const detailId = $row.attr("data_id");
+        const headerId = $("#id").val();
+
+        if (!headerId) {
+            message.sweetError("Informasi", "Simpan Sales Plan terlebih dahulu");
+            return;
+        }
+        if (!detailId) {
+            message.sweetError("Informasi", "Simpan Sales Plan terlebih dahulu");
+            return;
+        }
+
+        SalesPlan._editingDetailId = detailId;
+        $("#modal-add-customer-title").text("Edit Customer");
+
+        SalesPlan.initAddCustomerSelect();
+
+        const $customer = $row.find("#customer_id");
+        const customerVal = $customer.val() || "";
+        const customerId = $customer.attr("data_id") || "";
+        const customerName =
+            customerVal.indexOf("//") !== -1
+                ? customerVal.split("//").slice(1).join("//")
+                : customerVal;
+
+        const $select = $("#add_customer_id");
+        $select.empty();
+        if (customerId) {
+            $select.append(new Option(customerName, customerId, true, true));
+        }
+        $select.trigger("change");
+
+        $("#add_visit_type").val($row.find("#visit_type").val() || "");
+        ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].forEach((day) => {
+            $("#add_visit_" + day).prop(
+                "checked",
+                $row.find("#visit_" + day).is(":checked"),
+            );
+        });
+        $("#add_note").val($row.find("#note").val() || "");
+        $("#add_type").val($row.find("#type").val() || "PERMANEN");
 
         $("#btn-show-add-customer").trigger("click");
     },
@@ -948,11 +1000,18 @@ let SalesPlan = {
             type: $("#add_type").val(),
         };
 
+        const editingId = SalesPlan._editingDetailId || null;
+        if (editingId) {
+            params.id = editingId;
+        }
+
         $.ajax({
             type: "POST",
             dataType: "json",
             data: params,
-            url: url.base_url(SalesPlan.moduleApi()) + "save-customer",
+            url:
+                url.base_url(SalesPlan.moduleApi()) +
+                (editingId ? "update-customer" : "save-customer"),
             headers: {
                 "X-CSRF-TOKEN": SalesPlan.csrf_token(),
             },
@@ -967,7 +1026,13 @@ let SalesPlan = {
                 message.closeLoading();
                 if (resp.is_valid) {
                     message.sweetSuccess("Informasi", resp.message || "Customer berhasil ditambahkan");
-                    SalesPlan.appendCustomerRow(resp.data || {});
+                    if (editingId) {
+                        SalesPlan.updateCustomerRow(editingId, resp.data || {});
+                    } else {
+                        SalesPlan.appendCustomerRow(resp.data || {});
+                    }
+
+                    SalesPlan._editingDetailId = null;
 
                     const modalEl = document.getElementById("modal-add-customer");
                     if (modalEl && window.bootstrap) {
@@ -979,6 +1044,49 @@ let SalesPlan = {
                 }
             },
         });
+    },
+
+    updateCustomerRow: (detailId, row) => {
+        let $row = null;
+        if ($.fn.DataTable.isDataTable("#table-items")) {
+            const dt = $("#table-items").DataTable();
+            dt.rows({ search: "none" })
+                .nodes()
+                .toArray()
+                .forEach((node) => {
+                    if ($(node).attr("data_id") == detailId) {
+                        $row = $(node);
+                    }
+                });
+        } else {
+            $row = $("table#table-items tbody tr.input")
+                .filter(function () {
+                    return $(this).attr("data_id") == detailId;
+                })
+                .first();
+        }
+        if (!$row || !$row.length) return;
+
+        $row.find("td:first").text(row.customer_code || "");
+
+        const $customer = $row.find("#customer_id");
+        $customer.val((row.customer_id || "") + "//" + (row.customer_name || ""));
+        $customer.attr("data_id", row.customer_id || "");
+
+        $row.find("#visit_type").val(row.visit_type);
+        ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].forEach((day) => {
+            $row.find("#visit_" + day).prop(
+                "checked",
+                String(row["visit_" + day]) === "1",
+            );
+        });
+        $row.find("#note").val(row.note || "");
+        $row.find("#type").val(row.type || "PERMANEN");
+
+        if ($.fn.DataTable.isDataTable("#table-items")) {
+            $("#table-items").DataTable().row($row[0]).invalidate().draw(false);
+        }
+        SalesPlan.updateVisitSummary();
     },
 
     appendCustomerRow: (row) => {

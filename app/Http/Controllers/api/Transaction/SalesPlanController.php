@@ -476,6 +476,101 @@ class SalesPlanController extends Controller
         return response()->json($result);
     }
 
+    public function updateCustomer(Request $request)
+    {
+        $data = $request->all();
+        $result = ['is_valid' => false];
+
+        DB::beginTransaction();
+        try {
+            $detail = SalesPlanDetailRoute::find($data['id'] ?? null);
+            if (empty($detail)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'is_valid' => false,
+                    'message' => 'Data customer tidak ditemukan',
+                ]);
+            }
+
+            $customer = DB::table('customer')
+                ->whereNull('deleted')
+                ->where('id', $data['customer_id'] ?? null)
+                ->first();
+            if (empty($customer)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'is_valid' => false,
+                    'message' => 'Customer wajib dipilih',
+                ]);
+            }
+
+            if (empty($data['visit_type'])) {
+                DB::rollBack();
+
+                return response()->json([
+                    'is_valid' => false,
+                    'message' => 'Type kunjungan wajib diisi',
+                ]);
+            }
+
+            $patternByCircleId = [
+                12 => 'WEEKLY',
+                13 => 'BIWEEKLY_ODD',
+                14 => 'BIWEEKLY_EVEN',
+                15 => 'THREE_WEEK_CYCLE',
+                16 => 'MONTHLY',
+            ];
+
+            $detail->customer_id = $customer->id;
+            $detail->visit_circle = $data['visit_type'];
+            $detail->visit_pattern = $patternByCircleId[(int) $data['visit_type']] ?? 'WEEKLY';
+            $detail->visit_mon = !empty($data['visit_mon']) ? 1 : 0;
+            $detail->visit_tue = !empty($data['visit_tue']) ? 1 : 0;
+            $detail->visit_wed = !empty($data['visit_wed']) ? 1 : 0;
+            $detail->visit_thu = !empty($data['visit_thu']) ? 1 : 0;
+            $detail->visit_fri = !empty($data['visit_fri']) ? 1 : 0;
+            $detail->visit_sat = !empty($data['visit_sat']) ? 1 : 0;
+            $detail->visit_sun = !empty($data['visit_sun']) ? 1 : 0;
+            $detail->note = $data['note'] ?? '';
+            $detail->pjp_status = !empty($data['type']) ? $data['type'] : 'PERMANEN';
+            if ($detail->pjp_status == 'EXTRA CALL' && empty($detail->date_extra_call)) {
+                $detail->date_extra_call = date('Y-m-d');
+            }
+            $detail->save();
+
+            $circle = DB::table('dictionary')->where('id', $data['visit_type'])->first();
+
+            DB::commit();
+            $result['is_valid'] = true;
+            $result['message'] = 'Customer berhasil diupdate';
+            $result['data'] = [
+                'id' => $detail->id,
+                'customer_id' => $customer->id,
+                'customer_code' => $customer->code,
+                'customer_name' => $customer->nama_customer,
+                'visit_type' => $detail->visit_circle,
+                'visit_type_label' => $circle ? $circle->term_id . ' - ' . $circle->keterangan : '',
+                'visit_mon' => (int) $detail->visit_mon,
+                'visit_tue' => (int) $detail->visit_tue,
+                'visit_wed' => (int) $detail->visit_wed,
+                'visit_thu' => (int) $detail->visit_thu,
+                'visit_fri' => (int) $detail->visit_fri,
+                'visit_sat' => (int) $detail->visit_sat,
+                'visit_sun' => (int) $detail->visit_sun,
+                'note' => $detail->note,
+                'type' => $detail->pjp_status,
+            ];
+        } catch (\Throwable $th) {
+            DB::rollBack();
+            $result['is_valid'] = false;
+            $result['message'] = $th->getMessage();
+        }
+
+        return response()->json($result);
+    }
+
     public function getDetailData($id)
     {
         DB::enableQueryLog();

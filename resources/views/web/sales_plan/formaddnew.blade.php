@@ -192,6 +192,10 @@
                                                         </select>
                                                     </td>
                                                     <td class="text-center">
+                                                        @if (!empty($item->id))
+                                                            <button type="button" class="btn btn-sm btn-warning me-1"
+                                                                onclick="SalesPlan.showEditCustomer(this)">Edit</button>
+                                                        @endif
                                                         <button type="button" class="btn btn-sm btn-danger"
                                                             onclick="SalesPlan.removeRow(this)">Delete</button>
                                                     </td>
