@@ -1005,13 +1005,7 @@ class SalesPlanController extends Controller
             ->keyBy('term_id')
             ->toArray();
 
-        $masterCustomer = DB::table('customer')
-            ->whereNull('deleted')
-            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
-            ->whereIn('code', $idCustomer)
-            ->get()
-            ->keyBy('code')
-            ->toArray();
+        $masterCustomer = $this->getCustomerLookupForImport($idCustomer, $company_id);
 
         $patternByCircleId = [
             12 => 'WEEKLY',
@@ -1080,7 +1074,7 @@ class SalesPlanController extends Controller
                 SalesPlanDetailRoute::where('header_id', $header->id)->delete();
 
                 foreach ($items as $item) {
-                    $customer = $masterCustomer[$item['customer_code']] ?? null;
+                    $customer = $this->findImportedCustomer($masterCustomer, (string) ($item['customer_code'] ?? ''));
                     $circle = $masterCircle[$item['id_circle_kunjungan']] ?? null;
 
                     if (empty($customer) || empty($circle)) {
@@ -1201,13 +1195,7 @@ class SalesPlanController extends Controller
             ->keyBy('term_id')
             ->toArray();
 
-        $masterCustomer = DB::table('customer')
-            ->whereNull('deleted')
-            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
-            ->whereIn('code', $idCustomer)
-            ->get()
-            ->keyBy('code')
-            ->toArray();
+        $masterCustomer = $this->getCustomerLookupForImport($idCustomer, $company_id);
 
         $patternByCircleId = [
             12 => 'WEEKLY',
@@ -1236,7 +1224,7 @@ class SalesPlanController extends Controller
                     }
                 }
 
-                $customer = $masterCustomer[$item['customer_code']] ?? null;
+                $customer = $this->findImportedCustomer($masterCustomer, (string) ($item['customer_code'] ?? ''));
                 $circle = $masterCircle[$item['id_circle_kunjungan']] ?? null;
 
                 if (empty($customer) || empty($circle)) {
@@ -1290,5 +1278,69 @@ class SalesPlanController extends Controller
         }
 
         return response()->json($result);
+    }
+
+    private function getCustomerLookupForImport(array $codes, $companyId): array
+    {
+        $base = DB::table('customer')
+            ->whereNull('deleted')
+            ->when($companyId !== null && $companyId !== '', fn($q) => $q->where('company_id', $companyId));
+
+        $exact = [];
+        foreach ((clone $base)->whereIn('code', $codes)->get() as $row) {
+            $exact[$row->code] = $row;
+        }
+
+        $missingNormalized = [];
+        foreach ($codes as $code) {
+            if (isset($exact[$code])) {
+                continue;
+            }
+            $key = ltrim((string) $code, '0');
+            if ($key !== '') {
+                $missingNormalized[$key] = true;
+            }
+        }
+
+        $byNormalized = [];
+        if (!empty($missingNormalized)) {
+            foreach ((clone $base)
+                ->whereIn(DB::raw("TRIM(LEADING '0' FROM code)"), array_keys($missingNormalized))
+                ->get() as $row) {
+                $key = ltrim((string) $row->code, '0');
+                $byNormalized[$key][] = $row;
+            }
+        }
+
+        return ['exact' => $exact, 'normalized' => $byNormalized];
+    }
+
+    private function findImportedCustomer(array $lookup, string $code)
+    {
+        if (isset($lookup['exact'][$code])) {
+            return $lookup['exact'][$code];
+        }
+
+        $key = ltrim($code, '0');
+        if ($key === '') {
+            return null;
+        }
+
+        $candidates = $lookup['normalized'][$key] ?? [];
+        if (empty($candidates)) {
+            return null;
+        }
+        if (count($candidates) === 1) {
+            return $candidates[0];
+        }
+
+        $preferPadded = str_starts_with($code, '0');
+        foreach ($candidates as $candidate) {
+            if (str_starts_with((string) $candidate->code, '0') === $preferPadded) {
+                return $candidate;
+            }
+        }
+
+        return $candidates[0];
     }
 }
