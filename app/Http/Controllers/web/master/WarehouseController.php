@@ -4,6 +4,7 @@ namespace App\Http\Controllers\web\master;
 
 use App\Http\Controllers\api\master\WarehouseController as MasterWarehouseController;
 use App\Http\Controllers\Controller;
+use App\Models\Master\Branch;
 use Illuminate\Http\Request;
 
 class WarehouseController extends Controller
@@ -38,6 +39,15 @@ class WarehouseController extends Controller
         return "Warehouse";
     }
 
+    public function getDataBranch()
+    {
+        $company_id = session('id_company');
+
+        return Branch::whereNull('deleted')
+            ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('company_id', $company_id))
+            ->get();
+    }
+
     public function index()
     {
         $data['data'] = [];
@@ -60,6 +70,7 @@ class WarehouseController extends Controller
         $data['data'] = [];
         $data['title'] = 'Form ' . $this->getTitle();
         $data['title_parent'] = $this->getTitleParent();
+        $data['data_branch'] = $this->getDataBranch();
         $view = view('web.warehouse.formadd', $data);
         $put['title_content'] = $this->getTitle();
         $put['title_top'] = 'Form ' . $this->getTitle();
@@ -77,6 +88,7 @@ class WarehouseController extends Controller
 
         $data['title'] = 'Form ' . $this->getTitle();
         $data['title_parent'] = $this->getTitleParent();
+        $data['data_branch'] = $this->getDataBranch();
         $view = view('web.warehouse.formadd', $data);
         $put['title_content'] = $this->getTitle();
         $put['title_top'] = 'Form ' . $this->getTitle();

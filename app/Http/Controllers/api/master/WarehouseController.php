@@ -24,7 +24,9 @@ class WarehouseController extends Controller
         $datadb = DB::table($this->getTableName() . ' as m')
             ->select([
                 'm.*',
+                'b.name as branch_name',
             ])
+            ->leftJoin('branch as b', 'b.id', 'm.branch_id')
             ->whereNull('m.deleted')
             ->where('m.company_id', $company_id)
             ->orderBy('m.id', 'desc');
@@ -90,6 +92,9 @@ class WarehouseController extends Controller
             $roles->code = $data['code'];
             $roles->name = $data['name'];
             $roles->location = $data['location'];
+            if (isset($data['branch_id']) && $data['branch_id'] !== '') {
+                $roles->branch_id = $data['branch_id'];
+            }
             $roles->company_id = session('id_company');
             $roles->save();
 

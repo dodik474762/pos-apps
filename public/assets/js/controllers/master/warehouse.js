@@ -35,6 +35,7 @@ let Warehouse = {
             name: $("#name").val(),
             code: $("#code").val(),
             location: $("#location").val(),
+            branch_id: $("#branch").val(),
         };
 
         return data;
@@ -138,6 +139,9 @@ let Warehouse = {
                 },
                 {
                     data: "location",
+                },
+                {
+                    data: "branch_name",
                 },
                 {
                     data: "id",

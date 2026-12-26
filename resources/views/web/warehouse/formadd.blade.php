@@ -40,6 +40,17 @@
                                 </div>
                             </div>
                             <div class="mb-3">
+                                <label class="form-label">Branch</label>
+                                <select class="form-control select2" id="branch">
+                                    @foreach ($data_branch as $branch)
+                                        <option value="{{ $branch->id }}"
+                                            {{ isset($data->branch_id) && $data->branch_id == $branch->id ? 'selected' : '' }}>
+                                            {{ $branch->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="mb-3">
                                 <label>Lokasi</label>
                                 <div>
                                     <input type="text" id="location" class="form-control required" error="Lokasi"
