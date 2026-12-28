@@ -14,6 +14,37 @@ class ReportStockController extends Controller
         date_default_timezone_set('Asia/Jakarta');
     }
 
+    private function getPartnershipProductIds()
+    {
+        if (strtolower((string) session('akses')) !== 'partnership') {
+            return [];
+        }
+
+        $company_id = session('id_company');
+        $karyawanId = session('id_karyawan');
+
+        if (empty($karyawanId) && session('nik')) {
+            $karyawanId = DB::table('karyawan')
+                ->where('nik', session('nik'))
+                ->whereNull('deleted')
+                ->value('id');
+        }
+
+        if (empty($karyawanId)) {
+            return [];
+        }
+
+        return DB::table('karyawan_has_product')
+            ->whereNull('deleted')
+            ->where('karyawan', $karyawanId)
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+            ->whereNotNull('product')
+            ->pluck('product')
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
     public function getData()
     {
         DB::enableQueryLog();
@@ -29,6 +60,7 @@ class ReportStockController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
         // Filter tenant untuk subquery raw SQL. company_id selalu integer dari
         // session, jadi aman di-casting ke int sebelum disisipkan ke string query.
         $companyFilter = ($company_id !== null && $company_id !== '')
@@ -260,9 +292,22 @@ class ReportStockController extends Controller
             })
             // ->whereRaw('CAST(m.created_at as date) > ? ', ['2026-07-31'])
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
-            ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
-                $sub->select('id')->from('product')->where('vendor', $principal);
-            }))
+            ->when($principal !== '' || !empty($partnershipProductIds), function ($q) use ($principal, $partnershipProductIds) {
+                $q->where(function ($sub) use ($principal, $partnershipProductIds) {
+                    if ($principal !== '') {
+                        $sub->whereIn('m.product', function ($inner) use ($principal) {
+                            $inner->select('id')->from('product')->where('vendor', $principal);
+                        });
+                    }
+                    if (!empty($partnershipProductIds)) {
+                        if ($principal !== '') {
+                            $sub->orWhereIn('m.product', $partnershipProductIds);
+                        } else {
+                            $sub->whereIn('m.product', $partnershipProductIds);
+                        }
+                    }
+                });
+            })
             ->groupBy(
                 'm.product',
                 'm.warehouse',
@@ -364,6 +409,7 @@ class ReportStockController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
 
         $datadb = ProductStockMove::query()
             ->fromSub($this->movementLedgerSubquery($tanggal, $company_id), 'm')
@@ -438,9 +484,22 @@ class ReportStockController extends Controller
             })
             // ->whereDate('m.created_at', '<=', $tanggal)
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
-            ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
-                $sub->select('id')->from('product')->where('vendor', $principal);
-            }))
+            ->when($principal !== '' || !empty($partnershipProductIds), function ($q) use ($principal, $partnershipProductIds) {
+                $q->where(function ($sub) use ($principal, $partnershipProductIds) {
+                    if ($principal !== '') {
+                        $sub->whereIn('m.product', function ($inner) use ($principal) {
+                            $inner->select('id')->from('product')->where('vendor', $principal);
+                        });
+                    }
+                    if (!empty($partnershipProductIds)) {
+                        if ($principal !== '') {
+                            $sub->orWhereIn('m.product', $partnershipProductIds);
+                        } else {
+                            $sub->whereIn('m.product', $partnershipProductIds);
+                        }
+                    }
+                });
+            })
             ->groupBy(
                 'm.product',
                 'm.warehouse',
@@ -965,6 +1024,7 @@ class ReportStockController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
         // Filter tenant untuk subquery raw SQL (harga & harga historis).
         // Tiap scope punya filter sendiri karena aliasnya berbeda.
         $pupCompanyFilter = ($company_id !== null && $company_id !== '')
@@ -985,9 +1045,22 @@ class ReportStockController extends Controller
             ->where('m.created_at', '>', $tanggalMulai)
             ->where('m.created_at', '<=', $tanggalAkhir)
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
-            ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
-                $sub->select('id')->from('product')->where('vendor', $principal);
-            }))
+            ->when($principal !== '' || !empty($partnershipProductIds), function ($q) use ($principal, $partnershipProductIds) {
+                $q->where(function ($sub) use ($principal, $partnershipProductIds) {
+                    if ($principal !== '') {
+                        $sub->whereIn('m.product', function ($inner) use ($principal) {
+                            $inner->select('id')->from('product')->where('vendor', $principal);
+                        });
+                    }
+                    if (!empty($partnershipProductIds)) {
+                        if ($principal !== '') {
+                            $sub->orWhereIn('m.product', $partnershipProductIds);
+                        } else {
+                            $sub->whereIn('m.product', $partnershipProductIds);
+                        }
+                    }
+                });
+            })
             ->select(DB::raw('COUNT(DISTINCT m.product, m.warehouse) as aggregate'))
             ->value('aggregate') ?? 0;
 
@@ -1002,9 +1075,22 @@ class ReportStockController extends Controller
             ->where('m.created_at', '>', $tanggalMulai)
             ->where('m.created_at', '<=', $tanggalAkhir)
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
-            ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
-                $sub->select('id')->from('product')->where('vendor', $principal);
-            }));
+            ->when($principal !== '' || !empty($partnershipProductIds), function ($q) use ($principal, $partnershipProductIds) {
+                $q->where(function ($sub) use ($principal, $partnershipProductIds) {
+                    if ($principal !== '') {
+                        $sub->whereIn('m.product', function ($inner) use ($principal) {
+                            $inner->select('id')->from('product')->where('vendor', $principal);
+                        });
+                    }
+                    if (!empty($partnershipProductIds)) {
+                        if ($principal !== '') {
+                            $sub->orWhereIn('m.product', $partnershipProductIds);
+                        } else {
+                            $sub->whereIn('m.product', $partnershipProductIds);
+                        }
+                    }
+                });
+            });
 
         if (isset($_POST['search']['value']) && $_POST['search']['value'] !== '') {
             $keyword = $_POST['search']['value'];
@@ -1107,9 +1193,22 @@ class ReportStockController extends Controller
             ->where('m.created_at', '>', $tanggalMulai)
             ->where('m.created_at', '<=', $tanggalAkhir)
             ->when($company_id !== null && $company_id !== '', fn ($q) => $q->where('m.company_id', $company_id))
-            ->when($principal !== '', fn ($q) => $q->whereIn('m.product', function ($sub) use ($principal) {
-                $sub->select('id')->from('product')->where('vendor', $principal);
-            }))
+            ->when($principal !== '' || !empty($partnershipProductIds), function ($q) use ($principal, $partnershipProductIds) {
+                $q->where(function ($sub) use ($principal, $partnershipProductIds) {
+                    if ($principal !== '') {
+                        $sub->whereIn('m.product', function ($inner) use ($principal) {
+                            $inner->select('id')->from('product')->where('vendor', $principal);
+                        });
+                    }
+                    if (!empty($partnershipProductIds)) {
+                        if ($principal !== '') {
+                            $sub->orWhereIn('m.product', $partnershipProductIds);
+                        } else {
+                            $sub->whereIn('m.product', $partnershipProductIds);
+                        }
+                    }
+                });
+            })
             // ->where('p.id', '1372')
             ->groupBy(
                 'm.product',
