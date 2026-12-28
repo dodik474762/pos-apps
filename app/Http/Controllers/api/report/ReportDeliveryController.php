@@ -12,6 +12,37 @@ class ReportDeliveryController extends Controller
         date_default_timezone_set('Asia/Jakarta');
     }
 
+    private function getPartnershipProductIds()
+    {
+        if (strtolower((string) session('akses')) !== 'partnership') {
+            return [];
+        }
+
+        $company_id = session('id_company');
+        $karyawanId = session('id_karyawan');
+
+        if (empty($karyawanId) && session('nik')) {
+            $karyawanId = DB::table('karyawan')
+                ->where('nik', session('nik'))
+                ->whereNull('deleted')
+                ->value('id');
+        }
+
+        if (empty($karyawanId)) {
+            return [];
+        }
+
+        return DB::table('karyawan_has_product')
+            ->whereNull('deleted')
+            ->where('karyawan', $karyawanId)
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+            ->whereNotNull('product')
+            ->pluck('product')
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
     public function getData()
     {
         $data['data'] = [];
@@ -25,6 +56,7 @@ class ReportDeliveryController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
         $company_id = session('id_company');
 
         $datadb = DB::table('packing_list as pl')
@@ -78,7 +110,20 @@ class ReportDeliveryController extends Controller
             ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('pl.company_id', $company_id))
             ->whereDate('sih.invoice_date', '>=', $start_date)
             ->whereDate('sih.invoice_date', '<=', $end_date)
-            ->when($principal !== '', fn($q) => $q->where('p.vendor', $principal));
+            ->when($principal !== '' || !empty($partnershipProductIds), function ($q) use ($principal, $partnershipProductIds) {
+                $q->where(function ($sub) use ($principal, $partnershipProductIds) {
+                    if ($principal !== '') {
+                        $sub->where('p.vendor', $principal);
+                    }
+                    if (!empty($partnershipProductIds)) {
+                        if ($principal !== '') {
+                            $sub->orWhereIn('p.id', $partnershipProductIds);
+                        } else {
+                            $sub->whereIn('p.id', $partnershipProductIds);
+                        }
+                    }
+                });
+            });
 
         // Total (tanpa search)
         $data['recordsTotal'] = (clone $datadb)->count();
