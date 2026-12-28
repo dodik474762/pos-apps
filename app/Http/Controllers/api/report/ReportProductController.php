@@ -13,10 +13,41 @@ class ReportProductController extends Controller
         date_default_timezone_set('Asia/Jakarta');
     }
 
+    private function getPartnershipProductIds()
+    {
+        if (strtolower((string) session('akses')) !== 'partnership') {
+            return null;
+        }
+
+        $company_id = session('id_company');
+        $karyawanId = session('id_karyawan');
+
+        if (empty($karyawanId) && session('nik')) {
+            $karyawanId = DB::table('karyawan')
+                ->where('nik', session('nik'))
+                ->whereNull('deleted')
+                ->value('id');
+        }
+
+        if (empty($karyawanId)) {
+            return [];
+        }
+
+        return DB::table('karyawan_has_product')
+            ->whereNull('deleted')
+            ->where('karyawan', $karyawanId)
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+            ->whereNotNull('product')
+            ->pluck('product')
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
     public function getData()
     {
         $master = new MasterProductController();
-        $json = $master->getData();
+        $json = $master->getData($this->getPartnershipProductIds());
         $data = json_decode($json, true);
 
         if (isset($data['data']) && is_array($data['data'])) {

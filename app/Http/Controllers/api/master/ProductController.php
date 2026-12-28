@@ -48,7 +48,7 @@ class ProductController extends Controller
         return $company_id;
     }
 
-    public function getData()
+    public function getData($productIds = null)
     {
         DB::enableQueryLog();
         $data['data'] = [];
@@ -82,6 +82,7 @@ class ProductController extends Controller
             ->leftJoin('unit as u', 'u.id', '=', 'm.unit')
             ->leftJoin('company as c', 'c.id', '=', 'm.company_id')
             ->whereNull('m.deleted')
+            ->when(is_array($productIds), fn($q) => $q->whereIn('m.id', $productIds))
             ->when(!$isSuperAdmin && $company_id !== null && $company_id !== '', fn($q) => $q->where('m.company_id', $company_id));
 
         if (isset($_POST)) {
