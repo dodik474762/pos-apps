@@ -14,6 +14,37 @@ class ReportPembayaranController extends Controller
         date_default_timezone_set('Asia/Jakarta');
     }
 
+    private function getPartnershipProductIds()
+    {
+        if (strtolower((string) session('akses')) !== 'partnership') {
+            return [];
+        }
+
+        $company_id = session('id_company');
+        $karyawanId = session('id_karyawan');
+
+        if (empty($karyawanId) && session('nik')) {
+            $karyawanId = DB::table('karyawan')
+                ->where('nik', session('nik'))
+                ->whereNull('deleted')
+                ->value('id');
+        }
+
+        if (empty($karyawanId)) {
+            return [];
+        }
+
+        return DB::table('karyawan_has_product')
+            ->whereNull('deleted')
+            ->where('karyawan', $karyawanId)
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+            ->whereNotNull('product')
+            ->pluck('product')
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
     public function getData(Request $request)
     {
         DB::enableQueryLog();
@@ -30,6 +61,7 @@ class ReportPembayaranController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
 
         $datadb = SalesOrderHeader::from('sales_order_headers as m')
             ->select([
@@ -99,15 +131,29 @@ class ReportPembayaranController extends Controller
             ->whereNull('m.deleted')
             ->whereNull('sih.deleted');
 
-        if ($principal !== '') {
-            $datadb->whereExists(function ($q) use ($principal) {
-                $q->select(DB::raw(1))
-                    ->from('sales_invoice_detail as sid')
-                    ->whereColumn('sid.invoice_id', 'sih.id')
-                    ->whereIn('sid.product_id', function ($sub) use ($principal) {
-                        $sub->select('id')->from('product')->where('vendor', $principal);
-                    })
-                    ->whereNull('sid.deleted');
+        if ($principal !== '' || !empty($partnershipProductIds)) {
+            $datadb->where(function ($outer) use ($principal, $partnershipProductIds) {
+                if ($principal !== '') {
+                    $outer->whereExists(function ($q) use ($principal) {
+                        $q->select(DB::raw(1))
+                            ->from('sales_invoice_detail as sid')
+                            ->whereColumn('sid.invoice_id', 'sih.id')
+                            ->whereIn('sid.product_id', function ($sub) use ($principal) {
+                                $sub->select('id')->from('product')->where('vendor', $principal);
+                            })
+                            ->whereNull('sid.deleted');
+                    });
+                }
+                if (!empty($partnershipProductIds)) {
+                    $method = $principal !== '' ? 'orWhereExists' : 'whereExists';
+                    $outer->{$method}(function ($q) use ($partnershipProductIds) {
+                        $q->select(DB::raw(1))
+                            ->from('sales_invoice_detail as sid')
+                            ->whereColumn('sid.invoice_id', 'sih.id')
+                            ->whereIn('sid.product_id', $partnershipProductIds)
+                            ->whereNull('sid.deleted');
+                    });
+                }
             });
         }
 
@@ -233,6 +279,7 @@ class ReportPembayaranController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
 
         $invoiceTotal = DB::table('sales_invoice_detail')
             ->select('invoice_id', DB::raw('SUM(subtotal) as invoice_subtotal'))
@@ -290,8 +337,19 @@ class ReportPembayaranController extends Controller
             ->whereNull('m.deleted')
             ->whereNull('sih.deleted');
 
-        if ($principal !== '') {
-            $datadb->where('p.vendor', $principal);
+        if ($principal !== '' || !empty($partnershipProductIds)) {
+            $datadb->where(function ($sub) use ($principal, $partnershipProductIds) {
+                if ($principal !== '') {
+                    $sub->where('p.vendor', $principal);
+                }
+                if (!empty($partnershipProductIds)) {
+                    if ($principal !== '') {
+                        $sub->orWhereIn('p.id', $partnershipProductIds);
+                    } else {
+                        $sub->whereIn('p.id', $partnershipProductIds);
+                    }
+                }
+            });
         }
 
         if ($date_start !== '' && $date_end !== '') {
@@ -414,6 +472,7 @@ class ReportPembayaranController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
         $company_id = session('id_company');
 
         $receiveSub = DB::table('receive_payment_detail as rpd')
@@ -458,15 +517,29 @@ class ReportPembayaranController extends Controller
             $datadb->where('spd.company_id', $company_id);
         }
 
-        if ($principal !== '') {
-            $datadb->whereExists(function ($q) use ($principal) {
-                $q->select(DB::raw(1))
-                    ->from('sales_invoice_detail as sid')
-                    ->whereColumn('sid.invoice_id', 'sih.id')
-                    ->whereIn('sid.product_id', function ($sub) use ($principal) {
-                        $sub->select('id')->from('product')->where('vendor', $principal);
-                    })
-                    ->whereNull('sid.deleted');
+        if ($principal !== '' || !empty($partnershipProductIds)) {
+            $datadb->where(function ($outer) use ($principal, $partnershipProductIds) {
+                if ($principal !== '') {
+                    $outer->whereExists(function ($q) use ($principal) {
+                        $q->select(DB::raw(1))
+                            ->from('sales_invoice_detail as sid')
+                            ->whereColumn('sid.invoice_id', 'sih.id')
+                            ->whereIn('sid.product_id', function ($sub) use ($principal) {
+                                $sub->select('id')->from('product')->where('vendor', $principal);
+                            })
+                            ->whereNull('sid.deleted');
+                    });
+                }
+                if (!empty($partnershipProductIds)) {
+                    $method = $principal !== '' ? 'orWhereExists' : 'whereExists';
+                    $outer->{$method}(function ($q) use ($partnershipProductIds) {
+                        $q->select(DB::raw(1))
+                            ->from('sales_invoice_detail as sid')
+                            ->whereColumn('sid.invoice_id', 'sih.id')
+                            ->whereIn('sid.product_id', $partnershipProductIds)
+                            ->whereNull('sid.deleted');
+                    });
+                }
             });
         }
 
