@@ -71,7 +71,9 @@
 {{-- KEPADA --}}
 <div class="kepada-section">
     <strong>Kepada :</strong>
-    {{ $data->customers->code ?? '-' }} - {{ $data->customers->nama_customer ?? '-' }}@if (!empty($pasar_name ?? null)) ({{ $pasar_name }})@endif <br />
+    {{ $data->customers->code ?? '-' }} - {{ $data->customers->nama_customer ?? '-' }}@if (!empty($pasar_name ?? null))
+        ({{ $pasar_name }})
+    @endif <br />
     {{ $data->customers->address ?? '-' }} &nbsp;&nbsp;
     {{ $kecamatan_name ?? '-' }}, {{ $kabupaten_name ?? '-' }}
 </div>
@@ -182,9 +184,10 @@
             </div>
         </div>
         @php
-            $useSecondBank = $data->items->isNotEmpty()
-                && $data->items->every(fn ($item) => (int) ($item->products->vendor ?? 0) === 23)
-                && !empty($company->akun_bank_number_second);
+            $useSecondBank =
+                $data->items->isNotEmpty() &&
+                $data->items->every(fn($item) => in_array((int) ($item->products->vendor ?? 0), [23, 44], true)) &&
+                !empty($company->akun_bank_number_second);
         @endphp
         <div class="bank-info" style="margin-top:2mm;">
             PEMBAYARAN HANYA DIAKUI MELALUI :<br>
