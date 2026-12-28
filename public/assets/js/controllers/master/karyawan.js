@@ -388,7 +388,183 @@ let Karyawan = {
         });
     },
 
-     deleteProduct: function(el, event) {
+    escapeHtml: function(value) {
+        return $('<div>').text(value === null || value === undefined ? '' : value).html();
+    },
+
+    resetBulkProducts: function(text) {
+        $('#bulk-product-list').html(
+            '<tr><td colspan="4" class="text-center text-muted py-3">' + text + '</td></tr>'
+        );
+        $('#bulk-check-all').prop('checked', false);
+        $('#bulk-selected-count').text('0');
+    },
+
+    updateBulkSelectedCount: function() {
+        $('#bulk-selected-count').text($('#bulk-product-list .bulk-product-check:checked').length);
+    },
+
+    openProductByVendorModal: function(el, event) {
+        event.preventDefault();
+
+        $('#bulk-product-type').val('vendor');
+        $('#bulk-vendor-label').html('Pilih Vendor <span class="text-danger">*</span>');
+        $('#bulk-vendor-id').val('');
+        Karyawan.resetBulkProducts('Pilih vendor/principal terlebih dahulu');
+
+        var modalEl = document.getElementById('modalProductByVendor');
+        var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+
+        $(modalEl).off('shown.bs.modal.bulkProduct').on('shown.bs.modal.bulkProduct', function() {
+            if (typeof $ !== 'undefined' && $.fn.select2) {
+                var $vendor = $('#bulk-vendor-id');
+                if ($vendor.hasClass('select2-hidden-accessible')) {
+                    $vendor.select2('destroy');
+                }
+                $vendor.select2({
+                    dropdownParent: $('#modalProductByVendor'),
+                    width: '100%'
+                });
+            }
+
+            $('#bulk-product-type').off('change.bulkProduct').on('change.bulkProduct', function() {
+                var type = $(this).val();
+                $('#bulk-vendor-label').html(
+                    (type === 'principal' ? 'Pilih Principal' : 'Pilih Vendor') +
+                    ' <span class="text-danger">*</span>'
+                );
+                $('#bulk-vendor-id').val('').trigger('change');
+            });
+
+            $('#bulk-vendor-id').off('change.bulkProduct').on('change.bulkProduct', function() {
+                Karyawan.loadProductsByVendorPrincipal();
+            });
+
+            $('#bulk-check-all').off('change.bulkProduct').on('change.bulkProduct', function() {
+                $('#bulk-product-list .bulk-product-check').prop('checked', $(this).is(':checked'));
+                Karyawan.updateBulkSelectedCount();
+            });
+
+            $('#bulk-product-list').off('change.bulkProduct').on('change.bulkProduct', '.bulk-product-check', function() {
+                var all = $('#bulk-product-list .bulk-product-check');
+                $('#bulk-check-all').prop('checked', all.length > 0 && all.filter(':checked').length === all.length);
+                Karyawan.updateBulkSelectedCount();
+            });
+        });
+    },
+
+    loadProductsByVendorPrincipal: function() {
+        var type = $('#bulk-product-type').val() || 'vendor';
+        var vendorId = $('#bulk-vendor-id').val();
+
+        if (!vendorId) {
+            Karyawan.resetBulkProducts('Pilih vendor/principal terlebih dahulu');
+            return;
+        }
+
+        $.ajax({
+            type: "POST",
+            dataType: "json",
+            data: {
+                type: type,
+                vendor_id: vendorId,
+            },
+            url: url.base_url(Karyawan.moduleApi()) + "getProductsByVendorPrincipal",
+            headers: {
+                "X-CSRF-TOKEN": Karyawan.csrf_token(),
+            },
+            beforeSend: () => {
+                message.loadingProses("Mengambil Data Product...");
+            },
+            error: function() {
+                message.closeLoading();
+                Karyawan.resetBulkProducts('Gagal mengambil data product');
+                message.sweetError("Informasi", "Gagal");
+            },
+            success: function(resp) {
+                message.closeLoading();
+                var products = resp.data || [];
+                if (products.length === 0) {
+                    Karyawan.resetBulkProducts('Tidak ada product');
+                    return;
+                }
+
+                var rows = '';
+                products.forEach(function(product) {
+                    var harga = product.harga_satuan_besar;
+                    var formatted = '';
+                    if (harga !== null && harga !== undefined && harga !== '') {
+                        formatted = new Intl.NumberFormat('id-ID', {
+                            style: 'currency',
+                            currency: 'IDR',
+                            minimumFractionDigits: 0,
+                            maximumFractionDigits: 0,
+                        }).format(harga);
+                    }
+                    rows += '<tr>' +
+                        '<td class="text-center"><input type="checkbox" class="form-check-input bulk-product-check" value="' +
+                        Karyawan.escapeHtml(product.id) + '" data-harga="' +
+                        Karyawan.escapeHtml(harga) + '"></td>' +
+                        '<td>' + Karyawan.escapeHtml(product.code) + '</td>' +
+                        '<td>' + Karyawan.escapeHtml(product.name) + '</td>' +
+                        '<td class="text-end">' + Karyawan.escapeHtml(formatted) + '</td>' +
+                        '</tr>';
+                });
+
+                $('#bulk-product-list').html(rows);
+                $('#bulk-check-all').prop('checked', false);
+                Karyawan.updateBulkSelectedCount();
+            },
+        });
+    },
+
+    saveProductsBulk: function(elm, event) {
+        event.preventDefault();
+        var products = $('#bulk-product-list .bulk-product-check:checked').map(function() {
+            return $(this).val();
+        }).get();
+
+        if (products.length === 0) {
+            message.sweetError("Informasi", "Pilih minimal satu product");
+            return;
+        }
+
+        var params = {
+            id: $('#id').val(),
+            products: products,
+        };
+
+        $.ajax({
+            type: "POST",
+            dataType: "json",
+            data: params,
+            url: url.base_url(Karyawan.moduleApi()) + "saveProductsBulk",
+            headers: {
+                "X-CSRF-TOKEN": Karyawan.csrf_token(),
+            },
+            beforeSend: () => {
+                message.loadingProses("Proses Simpan Data...");
+            },
+            error: function() {
+                message.closeLoading();
+                message.sweetError("Informasi", "Gagal");
+            },
+            success: function(resp) {
+                message.closeLoading();
+                if (resp.is_valid) {
+                    message.sweetSuccess();
+                    setTimeout(function() {
+                        window.location.reload();
+                    }, 500);
+                } else {
+                    message.sweetError("Informasi", resp.message);
+                }
+            },
+        });
+    },
+
+    deleteProduct: function(el, event) {
        event.preventDefault();
        const params = {
             id: $(el).closest('tr').attr('data_id'),

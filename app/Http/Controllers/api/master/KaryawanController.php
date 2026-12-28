@@ -242,6 +242,124 @@ class KaryawanController extends Controller
         return response()->json($result);
     }
 
+    private function getProductPriceQuery()
+    {
+        return DB::table('product as p')->whereNull('p.deleted')
+            ->select([
+                'p.id',
+                'p.code',
+                'p.name',
+                'p.sku_name',
+                'p.vendor',
+                'p.principal',
+                'v.nama_vendor',
+                'prin.nama_vendor as nama_principal',
+                'pup.price as harga_satuan_besar',
+            ])
+            ->leftJoin('vendor as v', 'v.id', 'p.vendor')
+            ->leftJoin('vendor as prin', 'prin.id', 'p.principal')
+            ->leftJoin('product_uom as pu', function ($join) {
+                $join->on('pu.product', '=', 'p.id')
+                    ->where('pu.state', '=', 'large')
+                    ->whereNull('pu.deleted');
+            })
+            ->leftJoin('product_uom_price as pup', function ($join) {
+                $join->on('pup.product', '=', 'p.id')
+                    ->on('pup.unit', '=', 'pu.unit_tujuan')
+                    ->where('pup.price_list', '=', 2)
+                    ->whereNull('pup.deleted');
+            });
+    }
+
+    public function getProductsByVendorPrincipal(Request $request)
+    {
+        $data = $request->all();
+        $type = ($data['type'] ?? 'vendor') === 'principal' ? 'principal' : 'vendor';
+        $vendorId = $data['vendor_id'] ?? '';
+        $company_id = session('id_company');
+
+        if ($vendorId === '' || $vendorId === null) {
+            return response()->json(['data' => []]);
+        }
+
+        $products = $this->getProductPriceQuery()
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('p.company_id', $company_id))
+            ->when(
+                $type === 'principal',
+                fn($q) => $q->where('p.principal', $vendorId),
+                fn($q) => $q->where('p.vendor', $vendorId)
+            )
+            ->orderBy('p.name')
+            ->get();
+
+        $unique = [];
+        foreach ($products as $product) {
+            if (!isset($unique[$product->id])) {
+                $unique[$product->id] = $product;
+            }
+        }
+
+        return response()->json(['data' => array_values($unique)]);
+    }
+
+    public function saveProductsBulk(Request $request)
+    {
+        $data = $request->all();
+        $productIds = $data['products'] ?? [];
+        if (!is_array($productIds)) {
+            $productIds = [$productIds];
+        }
+        $productIds = array_values(array_unique(array_filter($productIds, fn($id) => $id !== '' && $id !== null)));
+
+        $result['is_valid'] = false;
+        $company_id = session('id_company');
+
+        if (empty($productIds)) {
+            $result['message'] = 'Pilih minimal satu product.';
+            return response()->json($result);
+        }
+
+        DB::beginTransaction();
+        try {
+            $products = $this->getProductPriceQuery()
+                ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('p.company_id', $company_id))
+                ->whereIn('p.id', $productIds)
+                ->get();
+
+            $prices = [];
+            foreach ($products as $product) {
+                if (!array_key_exists($product->id, $prices)) {
+                    $prices[$product->id] = $product->harga_satuan_besar;
+                }
+            }
+
+            foreach ($productIds as $productId) {
+                if (!array_key_exists($productId, $prices)) {
+                    throw new \Exception('Product tidak ditemukan: ' . $productId);
+                }
+
+                $harga = 'Rp ' . number_format((float) ($prices[$productId] ?? 0), 0, ',', '.');
+                $subRequest = Request::create('/api/master/karyawan/saveProduct', 'POST', [
+                    'id' => $data['id'] ?? '',
+                    'product' => $productId,
+                    'harga_satuan_besar' => $harga,
+                ]);
+                $resp = $this->saveProduct($subRequest);
+                $respData = $resp->getData(true);
+                if (empty($respData['is_valid'])) {
+                    throw new \Exception($respData['message'] ?? 'Gagal menyimpan product');
+                }
+            }
+
+            DB::commit();
+            $result['is_valid'] = true;
+        } catch (\Throwable $th) {
+            $result['message'] = $th->getMessage();
+            DB::rollBack();
+        }
+        return response()->json($result);
+    }
+
     public function deleteProduct(Request $request)
     {
         $data = $request->all();

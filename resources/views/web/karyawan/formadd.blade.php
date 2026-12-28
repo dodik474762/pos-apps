@@ -242,12 +242,18 @@
                     @if (isset($id))
                         <div class="row mt-3">
                             <div class="col-md-12">
-                                <div class="d-flex align-items-center justify-content-between mb-2">
+                                <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
                                     <label class="mb-0">List Product</label>
-                                    <button type="button" class="btn btn-primary btn-sm waves-effect waves-light"
-                                        onclick="Karyawan.openProductModal(this, event)">
-                                        <i class="bx bx-plus me-1"></i> Add Product
-                                    </button>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <button type="button" class="btn btn-primary btn-sm waves-effect waves-light"
+                                            onclick="Karyawan.openProductModal(this, event)">
+                                            <i class="bx bx-plus me-1"></i> Add Product
+                                        </button>
+                                        <button type="button" class="btn btn-info btn-sm waves-effect waves-light"
+                                            onclick="Karyawan.openProductByVendorModal(this, event)">
+                                            <i class="bx bx-list-plus me-1"></i> Add Product by Vendor/Principal
+                                        </button>
+                                    </div>
                                 </div>
                                 <div class="table-responsive">
                                     <table class="table align-middle mb-0 table-sm table-nowrap" id="table-product">
@@ -369,6 +375,92 @@
     </div>
 </div>
 <!-- end Modal Add Product -->
+
+<!-- ============================================================ -->
+<!-- Modal Add Product by Vendor / Principal                       -->
+<!-- ============================================================ -->
+<div class="modal fade" id="modalProductByVendor" tabindex="-1" aria-labelledby="modalProductByVendorLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalProductByVendorLabel">
+                    <i class="bx bx-list-plus me-1"></i> Add Product by Vendor/Principal
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">Berdasarkan <span class="text-danger">*</span></label>
+                            <select class="form-select" id="bulk-product-type">
+                                <option value="vendor">Vendor</option>
+                                <option value="principal">Principal</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="mb-3">
+                            <label class="form-label" id="bulk-vendor-label">Pilih Vendor <span
+                                    class="text-danger">*</span></label>
+                            <select class="form-control" id="bulk-vendor-id">
+                                <option value="">-- Pilih --</option>
+                                @isset($vendors)
+                                    @foreach ($vendors as $vendor)
+                                        <option value="{{ $vendor->id ?? ($vendor['id'] ?? '') }}">
+                                            {{ $vendor->nama_vendor ?? ($vendor['nama_vendor'] ?? '') }}</option>
+                                    @endforeach
+                                @endisset
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+                    <table class="table align-middle mb-0 table-sm table-nowrap" id="table-bulk-product">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 40px;" class="text-center">
+                                    <input type="checkbox" class="form-check-input" id="bulk-check-all"
+                                        title="Checklist semua">
+                                </th>
+                                <th>Kode Product</th>
+                                <th>Nama Product</th>
+                                <th class="text-end">Harga Satuan Terbesar</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bulk-product-list">
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">
+                                    Pilih vendor/principal terlebih dahulu
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-2 small text-muted">
+                    <span id="bulk-selected-count">0</span> product dipilih
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light waves-effect" data-bs-dismiss="modal">
+                    <i class="bx bx-x me-1"></i> Batal
+                </button>
+                <button type="button" class="btn btn-primary waves-effect waves-light" id="btn-save-bulk-product"
+                    onclick="Karyawan.saveProductsBulk(this, event)">
+                    <i class="bx bx-save me-1"></i> Simpan Semua
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+<!-- end Modal Add Product by Vendor / Principal -->
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {

@@ -78,6 +78,17 @@ class KaryawanController extends Controller
         return $datadb;
     }
 
+    public function getListVendor()
+    {
+        $company_id = session('id_company');
+        return DB::table('vendor')
+            ->whereNull('deleted')
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+            ->orderBy('nama_vendor')
+            ->get()
+            ->toArray();
+    }
+
     public function add()
     {
         $data['data'] = [];
@@ -90,6 +101,7 @@ class KaryawanController extends Controller
         $data['list_bank'] = $this->getListBankAccount();
         $data['karyawan_product'] = [];
         $data['products'] = [];
+        $data['vendors'] = $this->getListVendor();
         $data['karyawan_group'] = [];
         $view = view('web.karyawan.formadd', $data);
         $put['title_content'] = $this->getTitle();
@@ -151,6 +163,7 @@ class KaryawanController extends Controller
         $data['karyawan_group'] = $this->getListKaryawanGroup($data['id']);
         $data['karyawan_product'] = $this->getListProduct($data['id']);
         $data['products'] = $this->getAllProduct();
+        $data['vendors'] = $this->getListVendor();
         $data['title'] = 'Form ' . $this->getTitle();
         $data['title_parent'] = $this->getTitleParent();
         $view = view('web.karyawan.formadd', $data);

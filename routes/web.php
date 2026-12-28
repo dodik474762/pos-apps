@@ -582,6 +582,8 @@ Route::post('api/master/karyawan/getData', [MasterKaryawanController::class, 'ge
 Route::post('api/master/karyawan/submit', [MasterKaryawanController::class, 'submit']);
 Route::post('api/master/karyawan/delete', [MasterKaryawanController::class, 'delete']);
 Route::post('api/master/karyawan/saveProduct', [MasterKaryawanController::class, 'saveProduct']);
+Route::post('api/master/karyawan/getProductsByVendorPrincipal', [MasterKaryawanController::class, 'getProductsByVendorPrincipal']);
+Route::post('api/master/karyawan/saveProductsBulk', [MasterKaryawanController::class, 'saveProductsBulk']);
 Route::post('api/master/karyawan/confirmDelete', [MasterKaryawanController::class, 'confirmDelete']);
 Route::post('api/master/karyawan/deleteProduct', [MasterKaryawanController::class, 'deleteProduct']);
 
