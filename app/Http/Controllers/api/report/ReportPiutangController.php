@@ -15,6 +15,37 @@ class ReportPiutangController extends Controller
         date_default_timezone_set('Asia/Jakarta');
     }
 
+    private function getPartnershipProductIds()
+    {
+        if (strtolower((string) session('akses')) !== 'partnership') {
+            return [];
+        }
+
+        $company_id = session('id_company');
+        $karyawanId = session('id_karyawan');
+
+        if (empty($karyawanId) && session('nik')) {
+            $karyawanId = DB::table('karyawan')
+                ->where('nik', session('nik'))
+                ->whereNull('deleted')
+                ->value('id');
+        }
+
+        if (empty($karyawanId)) {
+            return [];
+        }
+
+        return DB::table('karyawan_has_product')
+            ->whereNull('deleted')
+            ->where('karyawan', $karyawanId)
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+            ->whereNotNull('product')
+            ->pluck('product')
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
     public function getData(Request $request)
     {
         DB::enableQueryLog();
@@ -95,14 +126,31 @@ class ReportPiutangController extends Controller
             ->whereNull('m.deleted')
             ->whereNull('sih.deleted');
 
-        if ($principal !== '') {
-            $datadb->whereExists(function ($q) use ($principal) {
-                $q->select(DB::raw(1))
-                    ->from('sales_invoice_detail as sid')
-                    ->join('product as pr2', 'pr2.id', '=', 'sid.product_id')
-                    ->whereColumn('sid.invoice_id', 'sih.id')
-                    ->where('pr2.vendor', $principal)
-                    ->whereNull('sid.deleted');
+        $isPerPenjual = isset($data['types']) && $data['types'] == 'per-penjual';
+        $partnershipProductIds = $isPerPenjual ? $this->getPartnershipProductIds() : [];
+
+        if ($principal !== '' || !empty($partnershipProductIds)) {
+            $datadb->where(function ($outer) use ($principal, $partnershipProductIds) {
+                if ($principal !== '') {
+                    $outer->whereExists(function ($q) use ($principal) {
+                        $q->select(DB::raw(1))
+                            ->from('sales_invoice_detail as sid')
+                            ->join('product as pr2', 'pr2.id', '=', 'sid.product_id')
+                            ->whereColumn('sid.invoice_id', 'sih.id')
+                            ->where('pr2.vendor', $principal)
+                            ->whereNull('sid.deleted');
+                    });
+                }
+                if (!empty($partnershipProductIds)) {
+                    $method = $principal !== '' ? 'orWhereExists' : 'whereExists';
+                    $outer->{$method}(function ($q) use ($partnershipProductIds) {
+                        $q->select(DB::raw(1))
+                            ->from('sales_invoice_detail as sid')
+                            ->whereColumn('sid.invoice_id', 'sih.id')
+                            ->whereIn('sid.product_id', $partnershipProductIds)
+                            ->whereNull('sid.deleted');
+                    });
+                }
             });
         }
 

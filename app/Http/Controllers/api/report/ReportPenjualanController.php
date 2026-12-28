@@ -14,6 +14,37 @@ class ReportPenjualanController extends Controller
         date_default_timezone_set('Asia/Jakarta');
     }
 
+    private function getPartnershipProductIds()
+    {
+        if (strtolower((string) session('akses')) !== 'partnership') {
+            return [];
+        }
+
+        $company_id = session('id_company');
+        $karyawanId = session('id_karyawan');
+
+        if (empty($karyawanId) && session('nik')) {
+            $karyawanId = DB::table('karyawan')
+                ->where('nik', session('nik'))
+                ->whereNull('deleted')
+                ->value('id');
+        }
+
+        if (empty($karyawanId)) {
+            return [];
+        }
+
+        return DB::table('karyawan_has_product')
+            ->whereNull('deleted')
+            ->where('karyawan', $karyawanId)
+            ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('company_id', $company_id))
+            ->whereNotNull('product')
+            ->pluck('product')
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
     public function getData()
     {
         DB::enableQueryLog();
@@ -29,6 +60,7 @@ class ReportPenjualanController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
         $costCompany = ($company_id !== null && $company_id !== '') ? ' AND puc.company_id = ' . (int) $company_id : '';
 
         // ============================================================
@@ -362,7 +394,20 @@ class ReportPenjualanController extends Controller
             ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('m.company_id', $company_id))
             ->whereNull('m.deleted')
             ->whereNull('sih.deleted')
-            ->when($principal !== '', fn($q) => $q->where('p.vendor', $principal))
+            ->when($principal !== '' || !empty($partnershipProductIds), function ($q) use ($principal, $partnershipProductIds) {
+                $q->where(function ($sub) use ($principal, $partnershipProductIds) {
+                    if ($principal !== '') {
+                        $sub->where('p.vendor', $principal);
+                    }
+                    if (!empty($partnershipProductIds)) {
+                        if ($principal !== '') {
+                            $sub->orWhereIn('p.id', $partnershipProductIds);
+                        } else {
+                            $sub->whereIn('p.id', $partnershipProductIds);
+                        }
+                    }
+                });
+            })
             ->where('m.total_amount', '>', 0);
 
         if (isset($_POST)) {
@@ -599,6 +644,7 @@ class ReportPenjualanController extends Controller
         if (!empty($session_vendor_id)) {
             $principal = $session_vendor_id;
         }
+        $partnershipProductIds = $this->getPartnershipProductIds();
         $costCompany = ($company_id !== null && $company_id !== '') ? ' AND puc.company_id = ' . (int) $company_id : '';
 
         // Detail SO yang punya promo item (distinct supaya join tidak menggandakan baris)
@@ -836,7 +882,20 @@ class ReportPenjualanController extends Controller
             ->when($company_id !== null && $company_id !== '', fn($q) => $q->where('m.company_id', $company_id))
             ->whereNull('sih.deleted')
             ->whereNull('m.deleted')
-            ->when($principal !== '', fn($q) => $q->where('p.vendor', $principal))
+            ->when($principal !== '' || !empty($partnershipProductIds), function ($q) use ($principal, $partnershipProductIds) {
+                $q->where(function ($sub) use ($principal, $partnershipProductIds) {
+                    if ($principal !== '') {
+                        $sub->where('p.vendor', $principal);
+                    }
+                    if (!empty($partnershipProductIds)) {
+                        if ($principal !== '') {
+                            $sub->orWhereIn('p.id', $partnershipProductIds);
+                        } else {
+                            $sub->whereIn('p.id', $partnershipProductIds);
+                        }
+                    }
+                });
+            })
             ->where('m.total_amount', '>', 0)
             ->orderBy('sih.invoice_number', 'asc')
             ->orderBy('m.salesman', 'asc')
