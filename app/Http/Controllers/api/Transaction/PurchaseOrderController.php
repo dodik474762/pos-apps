@@ -10,6 +10,7 @@ use App\Models\Transaction\PurchaseOrder;
 use App\Models\Transaction\PurchaseOrderDetail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 
 class PurchaseOrderController extends Controller
 {
@@ -179,11 +180,23 @@ class PurchaseOrderController extends Controller
             }
             $roles->po_date = $data['po_date'];
             $roles->remarks = $data['remarks'];
+            $roles->reference_number = $data['reference_number'] ?? null;
             $roles->vendor = $data['vendor'];
             $roles->warehouse = $data['warehouse'];
             $roles->status = 'draft';
             $roles->est_received_date = $data['est_received_date'];
             $roles->currency = $currency->id;
+            if ($request->hasFile('files')) {
+                $file = $request->file('files');
+                $dir = 'berkas/document/purchase_order/'.date('Y').'/'.date('m');
+                if (! File::isDirectory(public_path($dir))) {
+                    File::makeDirectory(public_path($dir), 0777, true, true);
+                }
+                $fileName = 'po_'.time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
+                $file->move(public_path($dir), $fileName);
+                $roles->files_path = '/'.$dir.'/'.$fileName;
+                $roles->files_name = $file->getClientOriginalName();
+            }
             $roles->save();
             $hdrId = $roles->id;
 

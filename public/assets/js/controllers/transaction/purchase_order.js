@@ -78,6 +78,7 @@ let PurchaseOrder = {
             vendor: $("#vendor").val(),
             warehouse: $("#warehouse").val(),
             remarks: $("#remarks").val(),
+            reference_number: $("#reference_number").val(),
             grand_total: $("#total-harga").text(),
             est_received_date: $("#est_received_date").val(),
             items: PurchaseOrder.getPostItem(),
@@ -91,10 +92,31 @@ let PurchaseOrder = {
         let form = $(elm).closest("div.row");
         if (validation.runWithElement(form)) {
             let params = PurchaseOrder.getPostInput();
+            let formData = new FormData();
+            Object.keys(params).forEach((key) => {
+                if (key === "items") {
+                    params.items.forEach((item, index) => {
+                        Object.keys(item).forEach((field) => {
+                            formData.append(
+                                `items[${index}][${field}]`,
+                                item[field] ?? ""
+                            );
+                        });
+                    });
+                } else {
+                    formData.append(key, params[key] ?? "");
+                }
+            });
+            let filesInput = $("#files")[0];
+            if (filesInput && filesInput.files.length > 0) {
+                formData.append("files", filesInput.files[0]);
+            }
             $.ajax({
                 type: "POST",
                 dataType: "json",
-                data: params,
+                data: formData,
+                processData: false,
+                contentType: false,
                 url: url.base_url(PurchaseOrder.moduleApi()) + "submit",
                 headers: {
                     "X-CSRF-TOKEN": PurchaseOrder.csrf_token(),
@@ -180,6 +202,12 @@ let PurchaseOrder = {
                     data: "code",
                 },
                 {
+                    data: "reference_number",
+                    render: function (data) {
+                        return data || "-";
+                    },
+                },
+                {
                     data: "po_date",
                 },
                 {
@@ -193,6 +221,15 @@ let PurchaseOrder = {
                 },
                 {
                     data: "created_by_name",
+                },
+                {
+                    data: "files_name",
+                    render: function (data, type, row) {
+                        if (!data) {
+                            return "-";
+                        }
+                        return `<a href="${row.files_path}" target="_blank" class="btn btn-info btn-sm waves-effect waves-light"><i class="bx bx-file"></i> ${data}</a>`;
+                    },
                 },
                 {
                     data: "status",
